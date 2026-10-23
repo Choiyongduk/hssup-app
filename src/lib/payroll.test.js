@@ -177,3 +177,17 @@ test('현금 수납: 전달 여부, 10만 원 이상 현금영수증', () => {
   assert.equal(s.notHanded.length, 2);
   assert.equal(s.receiptMissing.length, 1);
 });
+
+test('긴 점심: 근무일수에 영향 없고, 이번 달 사용 횟수를 센다', async () => {
+  const { lunchUsed } = await import('./payroll.js');
+  const emp = { employment_type: 'regular', base_pay: 2090000, hire_date: '2025-01-01', work_days: [1, 2, 3, 4, 5] };
+  const leaves = [
+    { kind: 'lunch', status: 'approved', start_date: '2026-11-02' },
+    { kind: 'lunch', status: 'pending', start_date: '2026-11-03' },
+    { kind: 'lunch', status: 'rejected', start_date: '2026-11-04' },
+    { kind: 'lunch', status: 'approved', start_date: '2026-10-30' },
+  ];
+  assert.equal(attendanceSummary(emp, '2026-11', leaves).leaveDays, 0);
+  assert.equal(leaveDayCount(emp, leaves[0]), 0);
+  assert.equal(lunchUsed(leaves, '2026-11'), 2);
+});

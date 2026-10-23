@@ -3,7 +3,6 @@ import { supabase } from '../lib/supabase';
 import { COLORS } from '../lib/colors';
 import { toast } from '../lib/toast';
 import { confirmDialog } from '../lib/dialog';
-import { notifyUsers } from '../lib/notifications';
 import {
   LEAVE_KINDS, LEAVE_STATUS, DOC_KINDS, COMPANY_DOC_KINDS, TYPE_LABEL, todayStr, thisMonth, monthLabel, payPeriod, periodLabel,
   annualLeaveStatus, leaveDayCount, dDay,
@@ -13,17 +12,18 @@ import {
   printCertificate, printAnnualStatement,
 } from '../lib/payrollData';
 import { Card, SectionTitle, Btn, Field, Loading, MonthNav, FilePick, Check2, inputCls, inputStyle } from '../components/payrollUi';
-import { Plus, Trash2, Check, X, Paperclip, FileText, Upload } from 'lucide-react';
+import { Plus, Trash2, Paperclip, FileText, Upload } from 'lucide-react';
 
 // =============================================================
 // 🗓 근무, 휴가 / 🗂 서류함 / 증명서
 // =============================================================
-const REQUEST_KINDS = Object.entries(LEAVE_KINDS).filter(([, k]) => !k.ownerOnly).map(([id]) => id);
+// 직원이 휴가 양식으로 신청하는 종류 (결근은 원장님만, 긴 점심은 따로 신청한다)
+export const REQUEST_KINDS = Object.entries(LEAVE_KINDS).filter(([, k]) => !k.ownerOnly && !k.lunch).map(([id]) => id);
 // 입사 1년 안에는 한 달을 채워야 연차가 1일 생겨서, 그 전에 쓰면 앞당겨 쓴 것으로 보여준다
-const remainText = (b) => (b.remaining >= 0 ? `${b.remaining}일 남음` : `${-b.remaining}일 앞당겨 씀`);
+export const remainText = (b) => (b.remaining >= 0 ? `${b.remaining}일 남음` : `${-b.remaining}일 앞당겨 씀`);
 const statusTone = (s) => (s === 'approved' ? { background: COLORS.ink, color: COLORS.white } : s === 'rejected' ? { background: '#FDECEC', color: '#C0392B' } : { background: COLORS.primary, color: COLORS.white });
 
-function LeaveForm({ employees, kinds, onSave, onCancel, owner }) {
+export function LeaveForm({ employees, kinds, onSave, onCancel, owner }) {
   const [f, setF] = useState({ employee_id: employees.length === 1 ? employees[0].id : '', kind: 'annual', start_date: todayStr(), end_date: '', hours: '', reason: '', paid: null });
   const set = (k) => (v) => setF(x => ({ ...x, [k]: v?.target ? v.target.value : v }));
   const k = LEAVE_KINDS[f.kind];
@@ -78,7 +78,7 @@ function LeaveForm({ employees, kinds, onSave, onCancel, owner }) {
   );
 }
 
-function LeaveRow({ l, name, right }) {
+export function LeaveRow({ l, name, right }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
       <div className="min-w-0">
@@ -95,87 +95,28 @@ function LeaveRow({ l, name, right }) {
   );
 }
 
-// ── 직원: 휴가 신청 ───────────────────────────────────
-export function LeaveRequestPanel({ employee, user, settings }) {
-  const [list, setList] = useState(null);
-  const [open, setOpen] = useState(false);
-  const reload = useCallback(() => {
-    supabase.from('payroll_leaves').select('*').eq('employee_id', employee.id).gte('start_date', `${Number(todayStr().slice(0, 4)) - 1}-01-01`).order('start_date', { ascending: false })
-      .then(({ data, error }) => { if (!error) setList(data || []); });
-  }, [employee.id]);
-  useEffect(() => { reload(); }, [reload]);
-
-  const save = async (values) => {
-    const { error } = await supabase.from('payroll_leaves').insert({ ...values, status: 'pending', created_by: user.id });
-    if (error) return toast('신청 실패: ' + error.message);
-    toast('신청했습니다');
-    setOpen(false);
-    reload();
-    notifyOwner('휴가 신청', `${employee.name}님이 ${leaveLabel(values)} 을 신청했습니다.`);
-  };
-  const cancel = async (l) => {
-    if (!(await confirmDialog(`${leaveLabel(l)} 신청을 취소할까요?`))) return;
-    const { error } = await supabase.from('payroll_leaves').delete().eq('id', l.id);
-    if (error) return toast('취소 실패: ' + error.message);
-    reload();
-  };
-  if (!list) return null;
-  // 연차는 근로자(정규직)만. 프리랜서(사업소득)는 연차가 없다.
-  const balance = settings.policy?.annual_leave && employee.employment_type === 'regular' ? annualLeaveStatus(employee, list) : null;
-  return (
-    <div>
-      <SectionTitle right={employee.status === 'active' && !open && <Btn small tone="soft" onClick={() => setOpen(true)}><Plus size={13} /> 휴가, 근무 신청</Btn>}>휴가, 근무</SectionTitle>
-      {balance && (
-        <p className="font-body text-xs mb-2 rounded-xl px-3 py-2" style={{ background: COLORS.cardElev }}>
-          연차 {balance.granted}일 중 {balance.used}일 사용, <b>{remainText(balance)}</b> ({balance.start} ~ {balance.end})
-        </p>
-      )}
-      {open && <div className="mb-2"><LeaveForm employees={[employee]} kinds={REQUEST_KINDS} onSave={save} onCancel={() => setOpen(false)} /></div>}
-      <div className="space-y-1.5">
-        {list.slice(0, 10).map(l => (
-          <LeaveRow key={l.id} l={l} right={l.status === 'pending' && <button onClick={() => cancel(l)} className="p-1"><X size={13} /></button>} />
-        ))}
-        {!list.length && <p className="font-body text-xs" style={{ color: COLORS.muted }}>신청한 휴가가 없습니다</p>}
-      </div>
-    </div>
-  );
-}
-
 // ── 원장님: 근무, 휴가 ───────────────────────────────
 export function LeaveAdmin({ user, settings }) {
   const [month, setMonth] = useState(thisMonth());
   const [emps, setEmps] = useState([]);
-  const [pending, setPending] = useState([]);
   const [leaves, setLeaves] = useState(null);
   const [yearLeaves, setYearLeaves] = useState([]);
   const [open, setOpen] = useState(false);
-  const [notes, setNotes] = useState({});
 
   const reload = useCallback(async () => {
     const p = payPeriod(month);
-    const [e, pend, ml, yl] = await Promise.all([
+    const [e, ml, yl] = await Promise.all([
       supabase.from('payroll_employees').select('*').order('id'),
-      supabase.from('payroll_leaves').select('*').eq('status', 'pending').order('start_date'),
       fetchLeaves({ start: p.start, end: p.end }).catch(() => []),
       supabase.from('payroll_leaves').select('*').eq('status', 'approved').gte('start_date', `${Number(todayStr().slice(0, 4)) - 2}-01-01`),
     ]);
     setEmps(e.data || []);
-    setPending(pend.data || []);
     setLeaves(ml);
     setYearLeaves(yl.data || []);
   }, [month]);
   useEffect(() => { reload(); }, [reload]);
 
   const nameOf = (id) => emps.find(e => e.id === id)?.name || '';
-  const decide = async (l, status) => {
-    const patch = { status, decided_by: user.id, decided_at: new Date().toISOString(), decision_note: notes[l.id]?.trim() || null, updated_at: new Date().toISOString() };
-    const { error } = await supabase.from('payroll_leaves').update(patch).eq('id', l.id);
-    if (error) return toast('저장 실패: ' + error.message);
-    toast(status === 'approved' ? '승인했습니다' : '반려했습니다');
-    const emp = emps.find(e => e.id === l.employee_id);
-    if (emp?.user_id) notifyUsers({ title: status === 'approved' ? '휴가 승인' : '휴가 반려', body: `${leaveLabel(l)} 신청이 ${status === 'approved' ? '승인' : '반려'}됐습니다.${patch.decision_note ? ' ' + patch.decision_note : ''}`, url: '/salary', userIds: emp.user_id });
-    reload();
-  };
   const record = async (values) => {
     const { error } = await supabase.from('payroll_leaves').insert({ ...values, status: 'approved', decided_by: user.id, decided_at: new Date().toISOString(), created_by: user.id });
     if (error) return toast('저장 실패: ' + error.message);
@@ -193,23 +134,8 @@ export function LeaveAdmin({ user, settings }) {
   const active = emps.filter(e => e.status === 'active');
   return (
     <>
-      <SectionTitle>승인 대기 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{pending.length}건</span></SectionTitle>
-      <div className="space-y-2">
-        {pending.map(l => (
-          <Card key={l.id}>
-            <LeaveRow l={l} name={nameOf(l.employee_id)} />
-            <div className="flex gap-2 mt-2">
-              <input value={notes[l.id] || ''} onChange={e => setNotes(n => ({ ...n, [l.id]: e.target.value }))} placeholder="직원에게 남길 말 (선택)" className={inputCls} style={inputStyle} />
-              <Btn small tone="soft" onClick={() => decide(l, 'rejected')}><X size={12} /> 반려</Btn>
-              <Btn small tone="primary" onClick={() => decide(l, 'approved')}><Check size={12} /> 승인</Btn>
-            </div>
-          </Card>
-        ))}
-        {!pending.length && <p className="font-body text-sm py-4 text-center" style={{ color: COLORS.muted }}>승인을 기다리는 신청이 없습니다</p>}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 mt-6">
-        <p className="font-heading text-base">{monthLabel(month)} 급여 기간 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{periodLabel(month).split(',')[0]}</span></p>
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-8">
+        <p className="font-heading text-base">{monthLabel(month)} 휴가, 근무 기록 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{periodLabel(month).split(',')[0]}</span></p>
         <MonthNav month={month} onChange={setMonth} />
       </div>
       <div className="flex justify-end mt-2">{!open && <Btn small tone="primary" onClick={() => setOpen(true)}><Plus size={13} /> 휴가, 결근, 추가근무 기록</Btn>}</div>

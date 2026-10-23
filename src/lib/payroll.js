@@ -41,7 +41,18 @@ export const LEAVE_KINDS = {
   absence: { label: '결근', paid: false, count: 0, ownerOnly: true },
   overtime: { label: '추가근무', paid: true, count: 0, hours: true },
   other: { label: '기타', paid: true, count: 0 },
+  lunch: { label: '긴 점심', paid: true, count: 0, lunch: true },   // 복지: 한 달에 4번 점심시간 1시간 30분 (근무일수, 급여에 영향 없음)
 };
+// 결재 (휴가, 긴 점심 말고 나머지): 원장님이 승인하면 끝. 지출 결의는 승인할 때 업무비로 바로 넣을 수 있다.
+export const APPROVAL_KINDS = {
+  expense: { label: '지출 결의', amount: true },
+  purchase: { label: '구매 요청', amount: true },
+  general: { label: '일반 품의', amount: false },
+};
+export const APPROVAL_STATUS = { pending: '결재 대기', approved: '승인', rejected: '반려', canceled: '취소' };
+export const DEFAULT_LUNCH = { per_month: 4, minutes: 90 };
+// 이번 달(달력 기준) 긴 점심 사용 횟수: 승인 + 대기
+export const lunchUsed = (leaves, month) => leaves.filter(l => l.kind === 'lunch' && l.status !== 'rejected' && l.start_date?.startsWith(month)).length;
 export const LEAVE_STATUS = { pending: '승인 대기', approved: '승인', rejected: '반려' };
 
 // 2026년 기준. 근로자 몫 %(사업주도 같은 비율을 낸다. 고용보험만 사업주가 더 낸다)
@@ -266,7 +277,7 @@ export function scheduledDates(emp, start, end) {
 // 휴가 신청 하나가 연차 몇 일인지 (근무 요일만 센다)
 export function leaveDayCount(emp, leave) {
   const k = LEAVE_KINDS[leave.kind];
-  if (!k || k.hours) return 0;
+  if (!k || k.hours || k.lunch) return 0;
   const n = scheduledDates(emp, leave.start_date, leave.end_date || leave.start_date).length;
   return leave.kind === 'half' ? n * 0.5 : n;
 }
@@ -278,6 +289,7 @@ export function attendanceSummary(emp, month, leaves = []) {
   let leaveDays = 0, unpaidDays = 0, overtimeHours = 0;
   leaves.filter(l => l.status === 'approved').forEach(l => {
     const k = LEAVE_KINDS[l.kind] || LEAVE_KINDS.other;
+    if (k.lunch) return;
     if (k.hours) {
       if (inPeriod(l.start_date, month)) overtimeHours += Number(l.hours) || 0;
       return;

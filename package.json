@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "node --test \"src/lib/*.test.js\"",
-    "check": "node --test \"src/lib/*.test.js\" && eslint src/lib/payroll.js src/lib/payrollData.js src/pages/payroll.jsx src/pages/payrollAdmin.jsx src/pages/payrollHr.jsx src/pages/payrollPdf.jsx src/components/payrollUi.jsx src/components/PayrollCards.jsx --rule \"react-hooks/set-state-in-effect: off\" --rule \"react-refresh/only-export-components: off\" && vite build",
+    "check": "node --test \"src/lib/*.test.js\" && eslint src/lib/payroll.js src/lib/payrollData.js src/pages/payroll.jsx src/pages/payrollAdmin.jsx src/pages/payrollHr.jsx src/pages/payrollPdf.jsx src/pages/payrollApproval.jsx src/components/payrollUi.jsx src/components/PayrollCards.jsx --rule \"react-hooks/set-state-in-effect: off\" --rule \"react-refresh/only-export-components: off\" && vite build",
     "e2e": "playwright test"
   },
   "dependencies": {

@@ -72,7 +72,8 @@ export function PayrollDashCard({ setCurrentPage }) {
       supabase.from('payroll_employees').select('id').eq('status', 'active'),
       supabase.from('payroll_months').select('status,paid_at').eq('month', month),
       supabase.from('payroll_leaves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    ]).then(([e, m, l]) => {
+      supabase.from('payroll_approvals').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ]).then(([e, m, l, a]) => {
       if (e.error) return;   // 급여 테이블이 아직 없으면 카드를 숨긴다
       const rows = m.data || [];
       setS({
@@ -80,7 +81,7 @@ export function PayrollDashCard({ setCurrentPage }) {
         submitted: rows.filter(r => r.status === 'submitted').length,
         confirmed: rows.filter(r => r.status === 'confirmed').length,
         paid: rows.filter(r => r.paid_at).length,
-        leaves: l.count || 0,
+        leaves: (l.count || 0) + (a.count || 0),
       });
     });
   }, []);
@@ -97,7 +98,7 @@ export function PayrollDashCard({ setCurrentPage }) {
           <div key={k}><p className="font-display text-xl">{v}</p><p className="font-body text-[10px]" style={{ opacity: 0.7 }}>{k}</p></div>
         ))}
       </div>
-      {s.leaves > 0 && <p className="font-body text-[11px] mt-2" style={{ color: COLORS.deep }}>휴가 승인 대기 {s.leaves}건</p>}
+      {s.leaves > 0 && <p className="font-body text-[11px] mt-2" style={{ color: COLORS.deep }}>결재 대기 {s.leaves}건</p>}
     </>
   ));
 }

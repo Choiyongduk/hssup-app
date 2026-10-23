@@ -20,6 +20,7 @@ import {
   PayslipCard, EntryForm, EntryList, ExtrasEditor, inputCls, inputStyle,
 } from '../components/payrollUi';
 import { LeaveAdmin, DocumentsAdmin, CertificateMenu } from './payrollHr';
+import { ApprovalInbox } from './payrollApproval';
 import { PdfImportPanel } from './payrollPdf';
 import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Search, Download, Link2, Unlink, FileText, Paperclip, Wallet, Upload } from 'lucide-react';
 
@@ -27,14 +28,14 @@ import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Se
 // 💰 AdminPayroll — 급여 관리 (원장님 전용)
 // =============================================================
 const TABS = [
-  { id: 'overview', label: '이번 달 현황' },
-  { id: 'pnl', label: '손익표' },
-  { id: 'staff', label: '직원 관리' },
-  { id: 'leave', label: '근무, 휴가' },
-  { id: 'docs', label: '서류함' },
-  { id: 'audit', label: '수정 기록' },
-  { id: 'settings', label: '설정' },
-  { id: 'import', label: '기존 데이터 가져오기' },
+  { id: 'overview', label: '이번 달 현황', short: '현황' },
+  { id: 'pnl', label: '손익표', short: '손익' },
+  { id: 'staff', label: '직원 관리', short: '직원' },
+  { id: 'leave', label: '결재, 근무', short: '결재' },
+  { id: 'docs', label: '서류함', short: '서류' },
+  { id: 'audit', label: '수정 기록', short: '기록' },
+  { id: 'settings', label: '설정', short: '설정' },
+  { id: 'import', label: '기존 데이터 가져오기', short: '가져오기' },
 ];
 
 // 그 급여 기간(전달 28일 ~ 27일)에 재직했거나 그 달 기록이 있는 직원
@@ -86,10 +87,13 @@ export function AdminPayroll({ user }) {
     <>
       <PageIntro ko="급여 관리" en="Payroll" />
       <div className="px-5 pb-10" style={{ wordBreak: 'keep-all' }}>
-        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide -mx-5 px-5 pb-1">
+        {/* 휴대폰: 4칸 두 줄로 탭이 다 보이게 / PC: 한 줄 */}
+        <div className="grid grid-cols-4 gap-1.5 md:flex md:flex-wrap">
           {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} className="px-3.5 py-2 rounded-full font-heading text-xs whitespace-nowrap transition-all"
-              style={{ background: tab === t.id ? COLORS.ink : COLORS.cardElev, color: tab === t.id ? COLORS.white : COLORS.stone }}>{t.label}</button>
+            <button key={t.id} onClick={() => setTab(t.id)} className="px-1 md:px-3.5 py-2 rounded-xl md:rounded-full font-heading text-xs whitespace-nowrap transition-all"
+              style={{ background: tab === t.id ? COLORS.ink : COLORS.cardElev, color: tab === t.id ? COLORS.white : COLORS.stone }}>
+              <span className="md:hidden">{t.short}</span><span className="hidden md:inline">{t.label}</span>
+            </button>
           ))}
         </div>
         {!settings ? <Loading /> : (
@@ -97,7 +101,7 @@ export function AdminPayroll({ user }) {
             {tab === 'overview' && <Overview user={user} month={month} setMonth={setMonth} settings={settings} />}
             {tab === 'pnl' && <ProfitLoss month={month} setMonth={setMonth} settings={settings} />}
             {tab === 'staff' && <StaffManager user={user} settings={settings} />}
-            {tab === 'leave' && <LeaveAdmin user={user} settings={settings} />}
+            {tab === 'leave' && <><ApprovalInbox user={user} /><LeaveAdmin user={user} settings={settings} /></>}
             {tab === 'docs' && <DocumentsAdmin user={user} />}
             {tab === 'audit' && <AuditLog />}
             {tab === 'settings' && <SettingsEditor user={user} settings={settings} onSaved={setSettings} />}
@@ -114,9 +118,9 @@ export function AdminPayroll({ user }) {
 // =============================================================
 function Kpi({ label, value, sub, dark }) {
   return (
-    <div className="rounded-2xl p-4" style={{ background: dark ? COLORS.ink : COLORS.card, border: `1px solid ${COLORS.light}` }}>
+    <div className="rounded-2xl p-3 md:p-4" style={{ background: dark ? COLORS.ink : COLORS.card, border: `1px solid ${COLORS.light}` }}>
       <p className="font-body text-[11px]" style={{ color: dark ? 'rgba(255,255,255,0.7)' : COLORS.stone }}>{label}</p>
-      <p className="font-display text-xl mt-1" style={{ color: dark ? COLORS.white : COLORS.ink }}>{value}</p>
+      <p className="font-display text-lg md:text-xl mt-1" style={{ color: dark ? COLORS.white : COLORS.ink }}>{value}</p>
       {sub && <p className="font-body text-[10px] mt-0.5" style={{ color: dark ? 'rgba(255,255,255,0.6)' : COLORS.muted }}>{sub}</p>}
     </div>
   );
@@ -128,6 +132,7 @@ function Overview({ user, month, setMonth, settings }) {
   const [openId, setOpenId] = useState(null);
   const [pdf, setPdf] = useState(false);
   const [lastYear, setLastYear] = useState(null);
+  const [moreKpi, setMoreKpi] = useState(false);
 
   const reload = useCallback(() => {
     loadMonthAll(month).then(setAll).catch(e => toast('불러오기 실패: ' + e.message));
@@ -171,6 +176,9 @@ function Overview({ user, month, setMonth, settings }) {
             <Kpi label="인건비" value={man(labor)} sub={`매출의 ${pctText(labor, revenue)} / 사업주 4대보험, 퇴직금 적립 포함`} />
             <Kpi label="매출 - 인건비" value={man(revenue - labor)} sub="학원 비용은 손익표에서" dark />
             <Kpi label="진행" value={`확정 ${confirmed} / ${rows.length}`} sub={`지급 ${paid}명${submitted ? `, 제출 대기 ${submitted}명` : ''}`} />
+          </div>
+          <button onClick={() => setMoreKpi(v => !v)} className="md:hidden w-full mt-2 font-body text-xs py-1.5" style={{ color: COLORS.stone }}>{moreKpi ? '지표 접기' : '객단가, 할인율, 재방문율 더 보기'}</button>
+          <div className={`${moreKpi ? 'grid' : 'hidden'} md:grid grid-cols-2 md:grid-cols-4 gap-2 mt-2`}>
             <Kpi label="객단가" value={entries.length ? man(revenue / entries.length) : '-'} sub={`시술 ${entries.length}건`} />
             <Kpi label="할인율" value={pctText(discount, sales)} sub={`할인 ${won(discount)}`} />
             <Kpi label="재방문율" value={pctText(visits.filter(e => e.visit_type === '재').length, visits.length)} sub={`신규 ${visits.filter(e => e.visit_type === '신').length}명`} />
@@ -336,6 +344,8 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
   const [pay, setPay] = useState('');
   const [onlyFlags, setOnlyFlags] = useState(false);
   const [returnNote, setReturnNote] = useState(null);
+  const [view, setView] = useState('summary');
+  const vis = (v) => `${view === v ? '' : 'hidden'} md:block`;
 
   const flagged = entries.filter(e => entryFlags(e, entries).length);
   const shown = entries.filter(e =>
@@ -462,10 +472,17 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
         </Card>
       )}
 
-      <div className="md:grid md:grid-cols-[1fr_340px] md:gap-6 mt-4">
+      {/* 휴대폰에서는 한 번에 한 묶음만 (PC는 전부) */}
+      <div className="md:hidden grid grid-cols-3 gap-1 mt-4 p-1 rounded-xl" style={{ background: COLORS.cardElev }}>
+        {[['summary', '급여 요약'], ['entries', `내역 ${entries.length}건`], ['analysis', '분석']].map(([id, label]) => (
+          <button key={id} onClick={() => setView(id)} className="py-2 rounded-lg font-heading text-xs"
+            style={{ background: view === id ? COLORS.card : 'transparent', color: view === id ? COLORS.ink : COLORS.stone }}>{label}</button>
+        ))}
+      </div>
+      <div className="flex flex-col md:grid md:grid-cols-[1fr_340px] md:gap-6 mt-4">
         <div className="min-w-0 space-y-3">
           {entries.length > 0 && (
-            <>
+            <div className={`${vis('analysis')} space-y-3`}>
               <div className="grid md:grid-cols-2 gap-3">
                 <Breakdown title="시술별" items={groupSum(entries, 'service')} total={totalForBars} />
                 <Breakdown title="방문 경로별" items={groupSum(entries, 'route')} total={totalForBars} />
@@ -473,11 +490,12 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
                 <Breakdown title="신규 / 재방문" items={groupSum(entries, 'visit_type')} total={totalForBars} />
               </div>
               <DailyCalendar month={month} entries={entries} />
-            </>
+            </div>
           )}
+          {view === 'analysis' && !entries.length && <p className="md:hidden font-body text-sm text-center py-8" style={{ color: COLORS.muted }}>분석할 시술 내역이 없습니다</p>}
 
           {cash.count > 0 && (
-            <Card>
+            <Card className={vis('summary')}>
               <div className="flex items-center justify-between gap-2">
                 <p className="font-heading text-sm">현금 수납</p>
                 {editable && cash.notHanded.length > 0 && <Btn small tone="soft" onClick={handAllCash}>남은 현금 모두 전달 확인</Btn>}
@@ -494,7 +512,7 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
           )}
 
           {emp.employment_type === 'regular' && att && (
-            <Card>
+            <Card className={vis('summary')}>
               <p className="font-heading text-sm">근무 요약</p>
               <p className="font-body text-xs mt-1" style={{ color: COLORS.stone }}>
                 소정 {att.scheduled}일 중 근무 {att.workedDays}일, 근로시간 {att.workHours}시간{att.leaveDays ? `, 휴가 ${att.leaveDays}일` : ''}{att.unpaidDays ? ` (무급 ${att.unpaidDays}일)` : ''}{att.overtimeHours ? `, 추가근무 ${att.overtimeHours}시간` : ''}
@@ -514,7 +532,7 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
           )}
 
           {(emp.employment_type === 'freelancer' || entries.length > 0) && (
-            <>
+            <div className={vis('entries')}>
               <SectionTitle right={
                 <div className="flex gap-1.5">
                   {entries.length > 0 && <Btn small tone="soft" onClick={() => downloadCsv(`HSSUP_${emp.name}_${month}.csv`, ENTRY_CSV_HEAD, entriesCsvRows(entries))}><Download size={13} /> 엑셀</Btn>}
@@ -548,15 +566,17 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
                 </div>
               )}
               <EntryList entries={shown} editable={editable} onEdit={setEditing} onDelete={deleteEntry} showFlags editingId={editing?.id} onToggleCash={editable ? toggleCash : null} />
-            </>
+            </div>
           )}
 
+          <div className={vis('entries')}>
           <ExtrasEditor kind="expense" items={extras} editable={editable} month={month} onAdd={addExtra} onDelete={deleteExtra} receiptFolder={`receipts/${emp.id}`} />
           <ExtrasEditor kind="bonus" title={emp.employment_type === 'regular' ? '성과급, 수당' : '추가 보너스'} items={extras} editable={editable} month={month} onAdd={addExtra} onDelete={deleteExtra} />
           <ExtrasEditor kind="deduction" items={extras} editable={editable} month={month} onAdd={addExtra} onDelete={deleteExtra} />
+          </div>
         </div>
 
-        <div className="mt-6 md:mt-0 space-y-3 md:sticky md:top-4 self-start">
+        <div className={`${vis('summary')} order-first md:order-none mb-3 md:mb-0 space-y-3 md:sticky md:top-4 md:self-start`}>
           <PayslipCard employee={emp} result={result} month={month} status={status} monthRow={monthRow} showViewed />
           {!editable && <PaidPanel key={monthRow?.paid_at || 'unpaid'} month={month} monthRow={monthRow} onSave={markPaid} />}
           <Card>
@@ -1200,7 +1220,7 @@ function StaffManager({ user, settings }) {
   const row = (e) => (
     <div key={e.id}>
       <Card>
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-heading text-sm">{e.name} <span className="font-body text-[11px]" style={{ color: COLORS.muted }}>{e.title || ''} / {employeeNo(e)}</span>{ddayTag('수습 종료', e.probation_end)}{ddayTag('계약 만료', e.contract_end)}</p>
             <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.stone }}>
@@ -1215,7 +1235,7 @@ function StaffManager({ user, settings }) {
             {inProbation(e) && <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.primary }}>수습 중 ({e.probation_end}까지, {e.probation_rate}%)</p>}
             {memos[e.id] && <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.stone }}>메모: {memos[e.id]}</p>}
           </div>
-          <div className="flex flex-col gap-1 shrink-0">
+          <div className="flex md:flex-col gap-1 shrink-0 w-full md:w-auto">
             <Btn small tone="soft" onClick={() => setMode({ type: 'edit', emp: e })}><Pencil size={12} /> 수정</Btn>
             <Btn small tone="soft" onClick={() => setMode({ type: 'cert', emp: e })}><FileText size={12} /> 증명서</Btn>
             {e.status === 'active'
@@ -1272,7 +1292,7 @@ function StaffManager({ user, settings }) {
 // =============================================================
 const TABLE_LABEL = {
   payroll_entries: '시술', payroll_extras: '업무비, 보너스', payroll_months: '달 상태', payroll_employees: '직원 정보',
-  payroll_leaves: '휴가, 근무', payroll_documents: '서류', payroll_costs: '학원 비용', payroll_revenues: '직접 입력 매출',
+  payroll_leaves: '휴가, 근무', payroll_approvals: '결재', payroll_documents: '서류', payroll_costs: '학원 비용', payroll_revenues: '직접 입력 매출',
 };
 const FIELD_LABEL = {
   date: '날짜', customer: '고객', pay_method: '결제', visit_type: '신/재', service: '시술', sales: '시술금액', product: '점판', product_name: '점판제품',
@@ -1482,6 +1502,8 @@ function SettingsEditor({ user, settings, onSaved }) {
         <Check2 checked={!!s.policy.annual_leave} onChange={v => setPolicy('annual_leave', v)}>연차 현황 보여주기 (직원 화면 포함. 5인 미만 사업장은 법적 의무가 아닙니다)</Check2>
         <div className="grid grid-cols-2 gap-2 mt-2">
           <Field label="추가근무 수당 배율"><Chips options={['1배', '1.5배']} value={Number(s.policy.overtime_rate) === 1.5 ? '1.5배' : '1배'} onChange={v => v && setPolicy('overtime_rate', v === '1.5배' ? 1.5 : 1)} /></Field>
+          <Field label="긴 점심 (한 달 횟수)"><input type="number" min={0} value={s.policy.lunch_per_month ?? 4} onChange={e => setPolicy('lunch_per_month', Number(e.target.value))} className={inputCls} style={inputStyle} /></Field>
+          <Field label="긴 점심 시간 (분)"><input type="number" min={60} step={10} value={s.policy.lunch_minutes ?? 90} onChange={e => setPolicy('lunch_minutes', Number(e.target.value) || 90)} className={inputCls} style={inputStyle} /></Field>
           <Field label="고객 이름 보관 (년)"><input type="number" min={1} value={s.policy.customer_years ?? 3} onChange={e => setPolicy('customer_years', Number(e.target.value) || 3)} className={inputCls} style={inputStyle} /></Field>
         </div>
         <p className="font-body text-[10px] mt-2" style={{ color: COLORS.muted }}>5인 이상 사업장은 연장근로에 1.5배가 의무입니다.</p>

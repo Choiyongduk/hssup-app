@@ -11,7 +11,8 @@ import { loadSettings, fetchMonth, notifyOwner, printPayslip, printAnnualStateme
 import {
   Card, SectionTitle, StatusBadge, MonthNav, Btn, Loading, PayslipCard, EntryForm, EntryList, ExtrasEditor, GoalProgress,
 } from '../components/payrollUi';
-import { LeaveRequestPanel, MyDocuments } from './payrollHr';
+import { MyDocuments } from './payrollHr';
+import { ApprovalPanel } from './payrollApproval';
 import { Plus, Send, Printer, AlertCircle, FileText } from 'lucide-react';
 
 const AdminPayroll = lazy(() => import('./payrollAdmin').then(m => ({ default: m.AdminPayroll })));
@@ -166,6 +167,11 @@ function MyPayroll({ user }) {
 
         {!data ? <Loading /> : (
           <div className="md:grid md:grid-cols-[1fr_340px] md:gap-6 mt-4">
+            {/* 휴대폰: 명세서가 맨 아래라서 위에 한 줄 요약을 둔다 */}
+            <a href="#my-payslip" className="md:hidden flex items-center justify-between rounded-2xl px-4 py-3 mb-3" style={{ background: COLORS.ink, color: COLORS.white }}>
+              <span className="font-body text-xs" style={{ opacity: 0.75 }}>{final ? '실수령' : '예상 실수령'}{isFreelancer ? ` / 매출 ${won(result.sales)}` : ''}</span>
+              <span className="font-display text-lg">{won(result.net)}</span>
+            </a>
             <div className="min-w-0">
               {(monthRow?.status || 'draft') === 'draft' && monthRow?.return_note && (
                 <div className="rounded-2xl p-4 mb-3 flex gap-2" style={{ background: COLORS.peach, border: `1px solid ${COLORS.primary}` }}>
@@ -217,11 +223,11 @@ function MyPayroll({ user }) {
               )}
               {data.extras.some(x => x.kind === 'deduction') && <ExtrasEditor kind="deduction" items={data.extras} editable={false} month={month} />}
 
-              <LeaveRequestPanel employee={employee} user={user} settings={settings} />
+              <ApprovalPanel employee={employee} user={user} settings={settings} />
               <MyDocuments employee={employee} user={user} />
             </div>
 
-            <div className="mt-6 md:mt-0 space-y-3 md:sticky md:top-4 self-start">
+            <div id="my-payslip" className="mt-6 md:mt-0 space-y-3 md:sticky md:top-4 self-start">
               {isFreelancer && !final && <GoalProgress result={result} goal={monthRow?.goal} editable={editable} onGoal={(g) => saveMonth({ goal: g })} />}
               <PayslipCard employee={employee} result={result} month={month} status={status} monthRow={monthRow} />
               {final && <Btn tone="soft" className="w-full" onClick={() => printPayslip(employee, result, month, monthRow, settings.company)}><Printer size={14} /> 명세서 인쇄, PDF 저장</Btn>}
