@@ -11,7 +11,7 @@ import { PROMPT_GROUPS } from '../lib/chatgptPrompts';
 import {
   MultiImageField, SkeletonImage, Avatar, LevelCard, PageIntro, Pagination,
 } from '../components/common';
-import { Bell, BookOpen, MessageCircle, FolderOpen, Sparkles, ShoppingBag, PlayCircle, Users, BarChart3, FileText, ChevronRight, Clock, Check, Plus, Edit3, Play, Upload, Trash2, ChevronLeft, Shield, UserCheck, UserPlus, CreditCard, AlertCircle, Camera, ArrowUpRight, Loader2, X, Search, Package, Truck, Mic, Paperclip, Copy, Palette } from 'lucide-react';
+import { Bell, BookOpen, MessageCircle, FolderOpen, Sparkles, ShoppingBag, PlayCircle, Users, BarChart3, FileText, ChevronRight, Clock, Check, Plus, Edit3, Play, Upload, Trash2, ChevronLeft, Shield, UserCheck, UserPlus, CreditCard, AlertCircle, Camera, ArrowUpRight, Loader2, X, Search, Package, Truck, Mic, Paperclip, Copy, Palette, Wallet } from 'lucide-react';
 
 export function AdminImprovements({ user }) {
   const [items, setItems] = useState([]);
@@ -357,6 +357,7 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
 
   const quickActions = [
     ...(canViewRevenue ? [{ id: 'admin-ai', label: 'AI OFFICE', ko: 'AI 오피스', icon: BarChart3 }] : []),
+    ...(canViewRevenue ? [{ id: 'salary', label: 'PAYROLL', ko: '급여 관리', icon: Wallet }] : []),
     { id: 'admin-approvals',    label: 'APPROVE',  ko: '가입 승인',     icon: UserPlus },
     // 게시판은 게시판(읽기) 화면으로 — 관리는 각 게시판 위 '관리' 버튼으로 들어간다
     { id: 'notice',             label: 'NOTICE',   ko: '학원공지',      icon: Bell },

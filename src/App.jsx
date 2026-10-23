@@ -47,7 +47,7 @@ import {
   Palette, BarChart3, Trash2, ChevronLeft, ShoppingCart,
   Shield, UserCheck, UserPlus, CreditCard, AlertCircle, Camera, Image as ImageIcon,
   ArrowRight, ArrowUpRight, Loader2,
-  User, LogOut, Menu, X, Search, FileText, Package, Truck, Calendar, ChevronDown, Settings, Biohazard
+  User, LogOut, Menu, X, Search, FileText, Package, Truck, Calendar, ChevronDown, Settings, Biohazard, Wallet
 } from 'lucide-react';
 import { AVATAR_COLORS, getInitial, COLORS } from './lib/colors';
 import { LEGAL_TERMS, LEGAL_PRIVACY, LEGAL_REFUND } from './lib/legal';
@@ -71,6 +71,10 @@ import {
 import { MedicalWastePage, AdminWasteShops } from './pages/medicalWaste';
 // 🚀 admin 페이지는 코드 스플리팅 — 운영진이 admin 화면에 진입할 때만 별도 청크를 로드합니다.
 //    (학생 사용자는 admin 코드를 다운로드하지 않음 → 초기 로딩 가벼워짐)
+// 💰 급여 (원장님 + 급여 직원만 쓰는 화면이라 따로 나눠 받는다)
+const PayrollPage = lazy(() => import('./pages/payroll').then(m => ({ default: m.PayrollPage })));
+// salary.hssup.co.kr 로 들어오면 로그인 후 바로 급여 화면을 연다 (옛 급여 사이트 주소를 그대로 쓰기 위해)
+const IS_SALARY_HOST = typeof window !== 'undefined' && window.location.hostname.startsWith('salary.');
 const lazyAdmin = (name) => lazy(() => import('./pages/admin').then(m => ({ default: m[name] })));
 const AdminImprovements = lazyAdmin('AdminImprovements');
 const AdminDashboard = lazyAdmin('AdminDashboard');
@@ -460,10 +464,23 @@ export default function HSSUPApp() {
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
     if (data) {
       setProfile(data);
-      const defaultPage = (data.role === 'admin' || data.role === 'staff') ? 'dashboard' : 'home';
+      const defaultPage = IS_SALARY_HOST ? 'salary' : (data.role === 'admin' || data.role === 'staff') ? 'dashboard' : 'home';
       const atRoot = window.location.pathname === '/';
       // ?payment= / ?page= 로 진입했으면 복원하지 않음(아래 별도 useEffect가 처리, 쿼리 보존)
       const hasDeepLinkParam = /[?&](payment|page)=/.test(window.location.search);
+
+      // 로그인 버튼으로 막 들어왔으면 주소와 상관없이 첫 화면(홈/대시보드)에서 시작.
+      //  새로고침이나 알림 링크(?page=)는 아래에서 원래대로 그 페이지를 연다.
+      let freshLogin = false;
+      try {
+        freshLogin = sessionStorage.getItem('hssup_fresh_login') === '1';
+        sessionStorage.removeItem('hssup_fresh_login');
+      } catch (e) { /* 무시 */ }
+      if (freshLogin && !hasDeepLinkParam) {
+        setCurrentPage(defaultPage);
+        setLoading(false);
+        return;
+      }
 
       // 🍊 최우선: Safari에서 결제 완료된 직후 PWA로 돌아왔다면 결제 성공 페이지로 자동 이동
       //    (PaymentSuccessPage가 Safari에서 작성한 flag를 PWA가 읽음)
@@ -490,6 +507,8 @@ export default function HSSUPApp() {
 
       if (hasDeepLinkParam) {
         // ?payment= / ?page= 진입 → 아래 useEffect 가 처리 (여기선 복원 스킵)
+      } else if (atRoot && IS_SALARY_HOST) {
+        setCurrentPage('salary');
       } else if (atRoot) {
         // 루트로 진입(PWA 콜드스타트 등) → 마지막 페이지·결제 resume 복원
         const lastPage = sessionStorage.getItem('hssup_last_page');
@@ -565,7 +584,7 @@ export default function HSSUPApp() {
   // 🍊 로고/홈 탭처럼 "새로 홈으로" 의도의 이동은 홈에 남아있던 검색 상태도 같이 초기화
   const goHome = () => {
     try { sessionStorage.removeItem('hssup_home_search'); } catch (e) { /* 무시 */ }
-    setCurrentPage(isAdmin ? 'dashboard' : 'home');
+    setCurrentPage(IS_SALARY_HOST ? 'salary' : isAdmin ? 'dashboard' : 'home');
   };
 
   // 🍊 현재 로그인된 사용자의 profile만 다시 읽어와 상태 갱신 (loadProfile의 페이지 복원 로직 우회)
@@ -578,6 +597,16 @@ export default function HSSUPApp() {
   const isAdmin = profile?.role === 'admin' || profile?.role === 'staff';
   const canViewRevenue = profile?.role === 'admin';
 
+  // 💰 급여 직원으로 연결된 계정인지 (메뉴에 '내 급여' 표시용). 원장님은 늘 '급여 관리'가 보인다.
+  const [payrollLinked, setPayrollLinked] = useState(false);
+  useEffect(() => {
+    if (!profile?.id || profile.role === 'admin') { setPayrollLinked(false); return; }
+    supabase.from('payroll_employees').select('id').eq('user_id', profile.id).maybeSingle()
+      .then(({ data }) => setPayrollLinked(!!data));
+  }, [profile?.id, profile?.role]);
+  const payrollItem = canViewRevenue ? [{ id: 'salary', label: '급여 관리', icon: Wallet }]
+    : payrollLinked ? [{ id: 'salary', label: '내 급여', icon: Wallet }] : [];
+
   // 🏅 등급(수강생만 계산; 운영진은 null → 로딩 없이 면제). mark:true → 점수조회 전 오늘 출석 기록
   const studentId = isAdmin ? null : profile?.id;
   const level = useLevel(studentId, { mark: true });
@@ -586,7 +615,7 @@ export default function HSSUPApp() {
   const TOP_LEVEL_PAGES = isAdmin
     ? ['dashboard', 'admin-students', 'qna', 'notice', 'mypage']
     : ['home', 'course', 'market', 'community', 'mypage'];
-  const isSubPage = profile && !TOP_LEVEL_PAGES.includes(currentPage);
+  const isSubPage = profile && !TOP_LEVEL_PAGES.includes(currentPage) && !(IS_SALARY_HOST && currentPage === 'salary');
 
   // 뒤로가기/앞으로가기·히스토리 기록은 이제 react-router(URL)가 처리합니다.
 
@@ -602,7 +631,7 @@ export default function HSSUPApp() {
       'admin-approvals', 'admin-orders', 'admin-shipments', 'admin-students', 'admin-qna',
       'admin-notice', 'admin-cases', 'admin-lectures', 'admin-products',
       'admin-library', 'admin-courses', 'admin-improvements', 'admin-trends', 'admin-ai',
-      'trends', 'tips', 'admin-tips', 'medical-waste', 'admin-waste'
+      'trends', 'tips', 'admin-tips', 'medical-waste', 'admin-waste', 'salary'
     ];
     if (SAVABLE_PAGES.includes(currentPage)) {
       sessionStorage.setItem('hssup_last_page', currentPage);
@@ -704,6 +733,7 @@ export default function HSSUPApp() {
       { id: 'refund', label: '환불정책', icon: FileText },
     ]},
     { section: 'MY', items: [
+      ...(canViewRevenue ? [] : payrollItem),
       { id: 'mypage', label: '마이페이지', icon: User },
     ]},
   ];
@@ -715,6 +745,7 @@ export default function HSSUPApp() {
       { id: 'admin-shipments', label: '주문 관리', icon: Package },
       { id: 'admin-students', label: '수강생', icon: UserCheck },
       ...(canViewRevenue ? [{ id: 'admin-ai', label: 'AI 오피스', icon: BarChart3 }] : []),
+      ...(canViewRevenue ? payrollItem : []),
     ]},
     // 🗂 게시판별 관리 화면 — 평소엔 접어두고, 각 게시판 위 '관리' 버튼으로 들어가는 게 기본
     { section: '게시판 관리', collapsible: true, items: [
@@ -761,6 +792,7 @@ export default function HSSUPApp() {
       { id: 'refund', label: '환불정책', icon: FileText },
     ]},
     { section: 'MY', items: [
+      ...(canViewRevenue ? [] : payrollItem),
       { id: 'mypage', label: '마이페이지', icon: User },
     ]},
   ];
@@ -814,9 +846,13 @@ export default function HSSUPApp() {
             box-shadow: 0 0 40px rgba(0,0,0,0.08);
           }
         }
+        /* 💰 급여 화면은 PC에서 표를 넓게 본다 */
+        @media (min-width: 900px) {
+          .app-container.app-wide { max-width: 1180px; }
+        }
       `}</style>
 
-<div className="app-container relative w-full overflow-hidden flex flex-col" style={{ background: COLORS.cream, height: '100%' }}>
+<div className={`app-container relative w-full overflow-hidden flex flex-col ${currentPage === 'salary' ? 'app-wide' : ''}`} style={{ background: COLORS.cream, height: '100%' }}>
  
           {loading ? <LoadingScreen /> :
            recovering && session ? <ResetPasswordScreen onFinish={finishRecovery} /> :
@@ -1340,10 +1376,13 @@ function AuthScreen() {
       emailToUse = foundEmail;
     }
     
+    // 🍊 로그인 버튼으로 새로 들어온 것 표시 → 주소창에 /salary 같은 게 남아 있어도 홈에서 시작
+    try { sessionStorage.setItem('hssup_fresh_login', '1'); } catch (e) { /* 무시 */ }
     const { error } = await supabase.auth.signInWithPassword({
       email: emailToUse, 
       password: loginForm.password
     });
+    if (error) { try { sessionStorage.removeItem('hssup_fresh_login'); } catch (e) { /* 무시 */ } }
     if (error) {
       if (error.message.includes('Invalid login credentials')) {
         setError('아이디 또는 비밀번호가 올바르지 않습니다');
@@ -1991,7 +2030,7 @@ function PageContent({ currentPage, setCurrentPage, selectedNotice, setSelectedN
   // Debug route removed
   // 🍊 온보딩 체크 - 가입 인사만 작성하면 전체 오픈 (신입생/졸업생 동일)
   const needsOnboarding = !isAdmin && user && !user.onb_greeting;
-  const ONBOARDING_ALLOWED = ['onboarding', 'greetings', 'reviews', 'community', 'freeboard', 'lecture-detail', 'mypage'];
+  const ONBOARDING_ALLOWED = ['onboarding', 'greetings', 'reviews', 'community', 'freeboard', 'lecture-detail', 'mypage', 'salary'];
   
   if (needsOnboarding && !ONBOARDING_ALLOWED.includes(currentPage)) {
     return <OnboardingScreen user={user} setCurrentPage={setCurrentPage} setSelectedLecture={setSelectedLecture} />;
@@ -2066,6 +2105,7 @@ function PageContent({ currentPage, setCurrentPage, selectedNotice, setSelectedN
   if (currentPage === 'admin-improvements') return <AdminImprovements user={user} />;
   if (currentPage === 'medical-waste') return <MedicalWastePage user={user} />;
   if (isAdmin && currentPage === 'admin-waste') return <AdminWasteShops />;
+  if (currentPage === 'salary') return <PayrollPage user={user} />;
   return <HomePage user={user} setCurrentPage={setCurrentPage} setSelectedNotice={setSelectedNotice} setSelectedPost={setSelectedPost} setSelectedQna={setSelectedQna} setSelectedTrend={setSelectedTrend} setSelectedTip={setSelectedTip} setSelectedProduct={setSelectedProduct} setSelectedLecture={setSelectedLecture} />;
 }
  
