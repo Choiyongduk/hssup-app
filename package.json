@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test \"src/lib/*.test.js\"",
+    "check": "node --test \"src/lib/*.test.js\" && eslint src/lib/payroll.js src/lib/payrollData.js src/pages/payroll.jsx src/pages/payrollAdmin.jsx src/pages/payrollHr.jsx src/pages/payrollPdf.jsx src/components/payrollUi.jsx src/components/PayrollCards.jsx --rule \"react-hooks/set-state-in-effect: off\" --rule \"react-refresh/only-export-components: off\" && vite build",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.4",
@@ -19,6 +22,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.56.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { COLORS, AVATAR_COLORS, maskAuthor, isOperatorRole, operatorLabel } from '../lib/colors';
@@ -67,6 +67,9 @@ function useHomeSearch(query) {
 
 const HOME_SEARCH_STORAGE_KEY = 'hssup_home_search';
 
+// 💰 급여 직원으로 연결된 회원에게만 보이는 카드 (따로 불러온다)
+const MyPayCard = lazy(() => import('../components/PayrollCards').then(m => ({ default: m.MyPayCard })));
+
 export function HomePage({ user, setCurrentPage, setSelectedNotice, setSelectedPost, setSelectedQna, setSelectedTrend, setSelectedTip, setSelectedProduct, setSelectedLecture }) {
   const [notices, setNotices] = useState([]);
   // 검색 후 상세로 들어갔다가 뒤로가기 하면 홈이 아니라 검색 결과 화면이 그대로 보이도록 세션 동안 유지
@@ -134,6 +137,7 @@ export function HomePage({ user, setCurrentPage, setSelectedNotice, setSelectedP
 
   return (
     <div className="pb-6">
+      <Suspense fallback={null}><MyPayCard setCurrentPage={setCurrentPage} /></Suspense>
       {/* 검색바 (상단으로 이동 · 홈 화면에서 바로 검색) */}
       <section className="px-5 pt-4">
         <div className="relative">

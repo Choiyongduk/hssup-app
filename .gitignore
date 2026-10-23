@@ -25,3 +25,6 @@ dist-ssr
 .env
 .env.local
 .env.production
+# 화면 점검 결과
+playwright-report/
+test-results/

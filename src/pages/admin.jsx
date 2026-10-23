@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { COLORS } from '../lib/colors';
@@ -242,6 +242,10 @@ export function AdminImprovements({ user }) {
   );
 }
 
+// 💰 대시보드 급여 카드: 원장님은 마감 현황, 급여 직원인 운영진은 내 급여 (따로 불러온다)
+const PayrollDashCard = lazy(() => import('../components/PayrollCards').then(m => ({ default: m.PayrollDashCard })));
+const MyPayCard = lazy(() => import('../components/PayrollCards').then(m => ({ default: m.MyPayCard })));
+
 export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
   const newDays = 3;
   const [recentUpdates, setRecentUpdates] = useState([]);
@@ -383,6 +387,9 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
         </h2>
         <p className="font-serif-italic text-base mt-2" style={{ color: COLORS.stone }}>오늘의 운영 현황</p>
       </section>
+      <div className="-mt-4 mb-2">
+        <Suspense fallback={null}>{canViewRevenue ? <PayrollDashCard setCurrentPage={setCurrentPage} /> : <MyPayCard setCurrentPage={setCurrentPage} />}</Suspense>
+      </div>
 
       {/* 이번 달 매출 + AI 오피스 (admin만).
           AI 오피스가 햄버거 메뉴 안에만 있으면 잘 안 들어가게 돼서
