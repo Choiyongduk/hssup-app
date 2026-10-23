@@ -17,7 +17,7 @@ import { Plus, Trash2, Paperclip, FileText, Upload } from 'lucide-react';
 // =============================================================
 // 🗓 근무, 휴가 / 🗂 서류함 / 증명서
 // =============================================================
-// 직원이 휴가 양식으로 신청하는 종류 (결근은 원장님만, 긴 점심은 따로 신청한다)
+// 직원이 휴가 양식으로 신청하는 종류 (결근은 원장님만, 점심연장은 따로 신청한다)
 export const REQUEST_KINDS = Object.entries(LEAVE_KINDS).filter(([, k]) => !k.ownerOnly && !k.lunch).map(([id]) => id);
 // 입사 1년 안에는 한 달을 채워야 연차가 1일 생겨서, 그 전에 쓰면 앞당겨 쓴 것으로 보여준다
 export const remainText = (b) => (b.remaining >= 0 ? `${b.remaining}일 남음` : `${-b.remaining}일 앞당겨 씀`);

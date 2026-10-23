@@ -41,17 +41,18 @@ export const LEAVE_KINDS = {
   absence: { label: '결근', paid: false, count: 0, ownerOnly: true },
   overtime: { label: '추가근무', paid: true, count: 0, hours: true },
   other: { label: '기타', paid: true, count: 0 },
-  lunch: { label: '긴 점심', paid: true, count: 0, lunch: true },   // 복지: 한 달에 4번 점심시간 1시간 30분 (근무일수, 급여에 영향 없음)
+  lunch: { label: '점심연장', paid: true, count: 0, lunch: true },   // 복지: 한 달에 4번 점심시간 1시간 30분 (근무일수, 급여에 영향 없음)
 };
-// 결재 (휴가, 긴 점심 말고 나머지): 원장님이 승인하면 끝. 지출 결의는 승인할 때 업무비로 바로 넣을 수 있다.
+// 결재 (휴가, 점심연장 말고 나머지): 원장님이 승인하면 끝. 지출 결의는 승인할 때 업무비로 바로 넣을 수 있다.
 export const APPROVAL_KINDS = {
   expense: { label: '지출 결의', amount: true },
   purchase: { label: '구매 요청', amount: true },
   general: { label: '일반 품의', amount: false },
+  trip: { label: '출장', amount: 'optional', trip: true },   // 기간, 출장지, 예상 비용(선택)
 };
 export const APPROVAL_STATUS = { pending: '결재 대기', approved: '승인', rejected: '반려', canceled: '취소' };
 export const DEFAULT_LUNCH = { per_month: 4, minutes: 90 };
-// 이번 달(달력 기준) 긴 점심 사용 횟수: 승인 + 대기
+// 이번 달(달력 기준) 점심연장 사용 횟수: 승인 + 대기
 export const lunchUsed = (leaves, month) => leaves.filter(l => l.kind === 'lunch' && l.status !== 'rejected' && l.start_date?.startsWith(month)).length;
 export const LEAVE_STATUS = { pending: '승인 대기', approved: '승인', rejected: '반려' };
 

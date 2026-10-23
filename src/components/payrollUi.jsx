@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { COLORS } from '../lib/colors';
 import { toast } from '../lib/toast';
 import { useDraft } from '../hooks';
@@ -476,3 +476,78 @@ export function GoalProgress({ result, goal, editable, onGoal }) {
   );
 }
 
+
+// ── 월별 막대그래프 (한 가지 값만. 막대를 누르면 그 달 금액) ──
+export function MonthlyBars({ title, data, format = won, note }) {
+  const [sel, setSel] = useState(data.length - 1);
+  const max = Math.max(1, ...data.map(d => d.value));
+  const cur = data[sel] || data[data.length - 1];
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="font-heading text-sm">{title}</p>
+        <p className="font-body text-xs" style={{ color: COLORS.stone }}>{monthLabel(cur.month)} <b className="font-mono" style={{ color: COLORS.ink }}>{won(cur.value)}</b></p>
+      </div>
+      <p className="font-body text-[10px] mt-0.5" style={{ color: COLORS.muted }}>가장 높은 달 {format(max)}</p>
+      <div className="flex items-end gap-0.5 h-32 mt-2 border-b" style={{ borderColor: COLORS.border }} role="img" aria-label={`${title}: ` + data.map(d => `${monthLabel(d.month)} ${won(d.value)}`).join(', ')}>
+        {data.map((d, i) => (
+          <button key={d.month} onClick={() => setSel(i)} onMouseEnter={() => setSel(i)} className="flex-1 h-full flex items-end justify-center" title={`${monthLabel(d.month)} ${won(d.value)}`}>
+            <span className="block transition-all" style={{ width: '62%', maxWidth: 18, height: d.value ? `${Math.max(3, d.value / max * 100)}%` : 0, background: COLORS.primary, opacity: i === sel ? 1 : 0.4, borderRadius: '4px 4px 0 0' }} />
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-0.5 mt-1">
+        {data.map((d, i) => <span key={d.month} className="flex-1 text-center font-mono text-[9px]" style={{ color: i === sel ? COLORS.ink : COLORS.muted }}>{Number(d.month.slice(5))}</span>)}
+      </div>
+      {note && <p className="font-body text-[10px] mt-2" style={{ color: COLORS.muted }}>{note}</p>}
+    </Card>
+  );
+}
+
+// ── 서명 (손가락, 마우스로 그리거나 서명 이미지 올리기 → 작은 PNG) ──
+export function SignaturePad({ value, onSave, onCancel }) {
+  const ref = useRef(null);
+  const drawing = useRef(false);
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    const c = ref.current, ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+  }, []);
+  const pos = (e) => { const r = ref.current.getBoundingClientRect(); return [(e.clientX - r.left) * ref.current.width / r.width, (e.clientY - r.top) * ref.current.height / r.height]; };
+  const down = (e) => { e.preventDefault(); ref.current.setPointerCapture(e.pointerId); drawing.current = true; const ctx = ref.current.getContext('2d'); ctx.beginPath(); ctx.moveTo(...pos(e)); };
+  const move = (e) => { if (!drawing.current) return; const ctx = ref.current.getContext('2d'); ctx.lineTo(...pos(e)); ctx.stroke(); setDirty(true); };
+  const up = () => { drawing.current = false; };
+  const clear = () => { const c = ref.current, ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); setDirty(false); };
+  const fromImage = (file) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = ref.current, ctx = c.getContext('2d');
+      clear();
+      const k = Math.min(c.width / img.width, c.height / img.height);
+      ctx.drawImage(img, (c.width - img.width * k) / 2, (c.height - img.height * k) / 2, img.width * k, img.height * k);
+      setDirty(true);
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+  };
+  return (
+    <Card style={{ border: `1px solid ${COLORS.primary}` }}>
+      <p className="font-heading text-sm">결재 서명</p>
+      <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.muted }}>아래 칸에 서명하거나 서명 이미지를 올리세요. 결재 문서에 이 서명이 찍힙니다.</p>
+      {value && !dirty && <img src={value} alt="지금 서명" className="mt-2 h-12 rounded border" style={{ borderColor: COLORS.light }} />}
+      <canvas ref={ref} width={600} height={200} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
+        className="w-full mt-2 rounded-xl" style={{ border: `1px dashed ${COLORS.border}`, touchAction: 'none', aspectRatio: '3 / 1', background: '#fff' }} />
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+        <div className="flex gap-2">
+          <Btn small tone="soft" onClick={clear}>지우기</Btn>
+          <FilePick accept="image/*" onPick={fromImage}>이미지 올리기</FilePick>
+        </div>
+        <div className="flex gap-2">
+          {onCancel && <Btn small tone="soft" onClick={onCancel}>닫기</Btn>}
+          <Btn small tone="primary" disabled={!dirty} onClick={() => onSave(ref.current.toDataURL('image/png'))}>서명 저장</Btn>
+        </div>
+      </div>
+    </Card>
+  );
+}

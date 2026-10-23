@@ -597,7 +597,7 @@ export default function HSSUPApp() {
   const isAdmin = profile?.role === 'admin' || profile?.role === 'staff';
   const canViewRevenue = profile?.role === 'admin';
 
-  // 💰 급여 직원으로 연결된 계정인지 (메뉴에 '내 급여' 표시용). 원장님은 늘 '급여 관리'가 보인다.
+  // 💰 급여 직원으로 연결된 계정인지 (메뉴에 '내 업무' 표시용). 원장님은 늘 '급여 관리'가 보인다.
   const [payrollLinked, setPayrollLinked] = useState(false);
   useEffect(() => {
     if (!profile?.id || profile.role === 'admin') { setPayrollLinked(false); return; }
@@ -605,7 +605,7 @@ export default function HSSUPApp() {
       .then(({ data }) => setPayrollLinked(!!data));
   }, [profile?.id, profile?.role]);
   const payrollItem = canViewRevenue ? [{ id: 'salary', label: '급여 관리', icon: Wallet }]
-    : payrollLinked ? [{ id: 'salary', label: '내 급여', icon: Wallet }] : [];
+    : payrollLinked ? [{ id: 'salary', label: '내 업무', icon: Wallet }] : [];
 
   // 🏅 등급(수강생만 계산; 운영진은 null → 로딩 없이 면제). mark:true → 점수조회 전 오늘 출석 기록
   const studentId = isAdmin ? null : profile?.id;

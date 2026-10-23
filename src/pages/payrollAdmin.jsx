@@ -101,7 +101,7 @@ export function AdminPayroll({ user }) {
             {tab === 'overview' && <Overview user={user} month={month} setMonth={setMonth} settings={settings} />}
             {tab === 'pnl' && <ProfitLoss month={month} setMonth={setMonth} settings={settings} />}
             {tab === 'staff' && <StaffManager user={user} settings={settings} />}
-            {tab === 'leave' && <><ApprovalInbox user={user} /><LeaveAdmin user={user} settings={settings} /></>}
+            {tab === 'leave' && <><ApprovalInbox user={user} settings={settings} /><LeaveAdmin user={user} settings={settings} /></>}
             {tab === 'docs' && <DocumentsAdmin user={user} />}
             {tab === 'audit' && <AuditLog />}
             {tab === 'settings' && <SettingsEditor user={user} settings={settings} onSaved={setSettings} />}
@@ -1502,8 +1502,8 @@ function SettingsEditor({ user, settings, onSaved }) {
         <Check2 checked={!!s.policy.annual_leave} onChange={v => setPolicy('annual_leave', v)}>연차 현황 보여주기 (직원 화면 포함. 5인 미만 사업장은 법적 의무가 아닙니다)</Check2>
         <div className="grid grid-cols-2 gap-2 mt-2">
           <Field label="추가근무 수당 배율"><Chips options={['1배', '1.5배']} value={Number(s.policy.overtime_rate) === 1.5 ? '1.5배' : '1배'} onChange={v => v && setPolicy('overtime_rate', v === '1.5배' ? 1.5 : 1)} /></Field>
-          <Field label="긴 점심 (한 달 횟수)"><input type="number" min={0} value={s.policy.lunch_per_month ?? 4} onChange={e => setPolicy('lunch_per_month', Number(e.target.value))} className={inputCls} style={inputStyle} /></Field>
-          <Field label="긴 점심 시간 (분)"><input type="number" min={60} step={10} value={s.policy.lunch_minutes ?? 90} onChange={e => setPolicy('lunch_minutes', Number(e.target.value) || 90)} className={inputCls} style={inputStyle} /></Field>
+          <Field label="점심연장 (한 달 횟수)"><input type="number" min={0} value={s.policy.lunch_per_month ?? 4} onChange={e => setPolicy('lunch_per_month', Number(e.target.value))} className={inputCls} style={inputStyle} /></Field>
+          <Field label="점심연장 시간 (분)"><input type="number" min={60} step={10} value={s.policy.lunch_minutes ?? 90} onChange={e => setPolicy('lunch_minutes', Number(e.target.value) || 90)} className={inputCls} style={inputStyle} /></Field>
           <Field label="고객 이름 보관 (년)"><input type="number" min={1} value={s.policy.customer_years ?? 3} onChange={e => setPolicy('customer_years', Number(e.target.value) || 3)} className={inputCls} style={inputStyle} /></Field>
         </div>
         <p className="font-body text-[10px] mt-2" style={{ color: COLORS.muted }}>5인 이상 사업장은 연장근로에 1.5배가 의무입니다.</p>

@@ -178,7 +178,7 @@ test('현금 수납: 전달 여부, 10만 원 이상 현금영수증', () => {
   assert.equal(s.receiptMissing.length, 1);
 });
 
-test('긴 점심: 근무일수에 영향 없고, 이번 달 사용 횟수를 센다', async () => {
+test('점심연장: 근무일수에 영향 없고, 이번 달 사용 횟수를 센다', async () => {
   const { lunchUsed } = await import('./payroll.js');
   const emp = { employment_type: 'regular', base_pay: 2090000, hire_date: '2025-01-01', work_days: [1, 2, 3, 4, 5] };
   const leaves = [

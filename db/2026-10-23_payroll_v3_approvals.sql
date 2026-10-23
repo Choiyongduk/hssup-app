@@ -1,15 +1,15 @@
 -- =============================================================
--- 📝 결재 + 긴 점심 (2026-10-23) — 2026-10-23_payroll_v2.sql 다음에 실행
+-- 📝 결재 + 점심연장 (2026-10-23) — 2026-10-23_payroll_v2.sql 다음에 실행
 --
---  - 긴 점심: 복지. 한 달(달력 기준)에 4번, 점심시간 1시간 30분. 직원이 신청하고 원장님이 결재한다.
+--  - 점심연장: 복지. 한 달(달력 기준)에 4번, 점심시간 1시간 30분. 직원이 신청하고 원장님이 결재한다.
 --    횟수는 설정(payroll_settings.policy.lunch_per_month)을 따르고, 넘으면 DB가 막는다. 원장님이 직접 넣는 건 예외.
 --  - 결재 문서: 지출 결의 / 구매 요청 / 일반 품의. 직원이 올리고 원장님이 승인, 반려한다.
---    (휴가, 긴 점심은 payroll_leaves, 나머지 문서는 payroll_approvals)
+--    (휴가, 점심연장은 payroll_leaves, 나머지 문서는 payroll_approvals)
 --
 -- Supabase SQL Editor 에서 실행. (재실행 안전)
 -- =============================================================
 
--- ── 긴 점심을 휴가, 근무 기록의 한 종류로 ──
+-- ── 점심연장을 휴가, 근무 기록의 한 종류로 ──
 alter table public.payroll_leaves drop constraint if exists payroll_leaves_kind_chk;
 alter table public.payroll_leaves add constraint payroll_leaves_kind_chk
   check (kind in ('annual', 'half', 'family', 'sick', 'unpaid', 'absence', 'overtime', 'other', 'lunch'));
@@ -30,7 +30,7 @@ begin
      and date_trunc('month', start_date) = date_trunc('month', new.start_date)
      and id is distinct from new.id;
   if used >= coalesce(quota, 4) then
-    raise exception '이번 달 긴 점심 %번을 모두 썼습니다', coalesce(quota, 4);
+    raise exception '이번 달 점심연장 %번을 모두 썼습니다', coalesce(quota, 4);
   end if;
   return new;
 end;

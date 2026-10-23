@@ -1,15 +1,12 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { COLORS } from '../lib/colors';
-import { won, man, monthLabel, thisMonth, currentPayMonth, payPeriod, dDay, calcPay, monthStatus } from '../lib/payroll';
-import { loadSettings, fetchMonth } from '../lib/payrollData';
+import { monthLabel, thisMonth, payPeriod, dDay } from '../lib/payroll';
 import { Wallet, ChevronRight } from 'lucide-react';
 
 // =============================================================
-// 💰 홈 화면 급여 카드 (급여 화면을 열지 않아도 이번 달 상황이 보이게)
-//   MyPayCard: 급여 직원으로 연결된 계정 (홈, 운영진 대시보드)
-//   PayrollDashCard: 원장님 대시보드 — 이번 달 마감, 지급 현황
-//   둘 다 따로 불러오는 조각(lazy)이라 급여와 상관없는 회원은 거의 영향이 없다.
+// 💰 원장님 대시보드 급여 마감 카드 — 이번 달 마감, 지급, 결재 대기 (따로 불러오는 조각)
+//   직원 개인 급여는 민감해서 홈, 대시보드에 띄우지 않고 '내 업무' 안에서만 보여준다.
 // =============================================================
 const shell = (onClick, children) => (
   <section className="px-5 pt-4">
@@ -19,50 +16,6 @@ const shell = (onClick, children) => (
   </section>
 );
 const dLabel = (d) => (d > 0 ? `D-${d}` : d === 0 ? '오늘' : `${-d}일 지남`);
-
-export function MyPayCard({ setCurrentPage }) {
-  const [s, setS] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: emp, error } = await supabase.from('payroll_employees').select('*').eq('user_id', user.id).eq('status', 'active').maybeSingle();
-      if (error || !emp) return;
-      const month = currentPayMonth();
-      const [settings, data] = await Promise.all([loadSettings(), fetchMonth(emp.id, month)]);
-      const row = data.monthRow;
-      const result = row?.status === 'confirmed' && row.result ? row.result
-        : calcPay({ employee: emp, month, entries: data.entries, extras: data.extras, settings, override: row?.tax_override, leaves: data.leaves });
-      if (alive) setS({ emp, month, result, row, count: data.entries.length });
-    })().catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  if (!s) return null;
-  const p = payPeriod(s.month);
-  const freelancer = s.emp.employment_type === 'freelancer';
-  const next = s.result.incentiveInfo?.next;
-  return shell(() => setCurrentPage('salary'), (
-    <>
-      <div className="flex items-center justify-between">
-        <p className="font-heading text-sm flex items-center gap-1.5"><Wallet size={14} /> 내 급여 <span className="font-body text-[11px]" style={{ opacity: 0.7 }}>{monthLabel(s.month)}</span></p>
-        <ChevronRight size={16} style={{ opacity: 0.7 }} />
-      </div>
-      <div className="flex items-end justify-between mt-2 gap-3">
-        <div>
-          <p className="font-body text-[11px]" style={{ opacity: 0.7 }}>{monthStatus(s.row) === 'draft' ? '예상 실수령' : '실수령'}</p>
-          <p className="font-display text-2xl">{won(s.result.net)}</p>
-        </div>
-        <div className="text-right font-body text-[11px]" style={{ opacity: 0.85 }}>
-          {freelancer && <p>매출 {man(s.result.sales)} / {s.count}건</p>}
-          <p>{todayInPeriod(p) ? `마감 ${dLabel(dDay(p.end))}` : `지급일 ${dLabel(dDay(p.payDay))}`}</p>
-        </div>
-      </div>
-      {freelancer && next && <p className="font-body text-[11px] mt-2" style={{ color: COLORS.deep }}>{next.rate}% 구간까지 {won(next.need)} 남았습니다</p>}
-    </>
-  ));
-}
-const todayInPeriod = (p) => { const t = new Date().toLocaleDateString('sv-SE'); return t >= p.start && t <= p.end; };
 
 export function PayrollDashCard({ setCurrentPage }) {
   const [s, setS] = useState(null);

@@ -5,11 +5,11 @@ import { toast } from '../lib/toast';
 import { confirmDialog } from '../lib/dialog';
 import { PageIntro } from '../components/common';
 import {
-  TYPE_LABEL, won, shiftMonth, monthLabel, calcPay, currentPayMonth, payPeriod, periodLabel, monthStatus, incentiveInfo,
+  TYPE_LABEL, won, man, shiftMonth, monthLabel, calcPay, currentPayMonth, payPeriod, periodLabel, monthStatus, incentiveInfo, lastMonths,
 } from '../lib/payroll';
 import { loadSettings, fetchMonth, notifyOwner, printPayslip, printAnnualStatement } from '../lib/payrollData';
 import {
-  Card, SectionTitle, StatusBadge, MonthNav, Btn, Loading, PayslipCard, EntryForm, EntryList, ExtrasEditor, GoalProgress,
+  Card, SectionTitle, StatusBadge, MonthNav, Btn, Loading, PayslipCard, EntryForm, EntryList, ExtrasEditor, GoalProgress, MonthlyBars,
 } from '../components/payrollUi';
 import { MyDocuments } from './payrollHr';
 import { ApprovalPanel } from './payrollApproval';
@@ -19,7 +19,7 @@ const AdminPayroll = lazy(() => import('./payrollAdmin').then(m => ({ default: m
 
 // =============================================================
 // 💰 PayrollPage — /salary
-//   원장님(admin) → 급여 관리 / 직원으로 연결된 계정 → 내 급여 / 그 외 → 안내
+//   원장님(admin) → 급여 관리 / 직원으로 연결된 계정 → 내 업무(급여, 결재, 서류, 내 기록) / 그 외 → 안내
 // =============================================================
 export function PayrollPage({ user }) {
   if (user?.role === 'admin') {
@@ -36,6 +36,8 @@ function MyPayroll({ user }) {
   const [history, setHistory] = useState([]);
   const [editing, setEditing] = useState(null);   // null 닫힘 / {} 새로 / entry 고치기
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState('pay');   // pay 급여 / approval 결재 / docs 서류 / record 내 기록
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -72,7 +74,7 @@ function MyPayroll({ user }) {
   if (!employee) {
     return (
       <>
-        <PageIntro ko="내 급여" en="Payroll" />
+        <PageIntro ko="내 업무" en="My Work" />
         <div className="px-5">
           <Card>
             <p className="font-body text-sm leading-relaxed" style={{ color: COLORS.ink }}>
@@ -150,22 +152,30 @@ function MyPayroll({ user }) {
     }
   };
 
-  const confirmedMonths = history.filter(h => h.status === 'confirmed' && h.result);
-  const years = [...new Set(confirmedMonths.map(h => h.month.slice(0, 4)))];
-
   return (
     <>
-      <PageIntro ko="내 급여" en="Payroll" />
+      <PageIntro ko="내 업무" en="My Work" />
       <div className="px-5 pb-10" style={{ wordBreak: 'keep-all' }}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-heading text-base">{employee.name} {employee.title && <span className="font-body text-xs" style={{ color: COLORS.stone }}>{employee.title}</span>}</p>
-            <p className="font-body text-[11px]" style={{ color: COLORS.muted }}>{TYPE_LABEL[employee.employment_type]}{employee.status === 'resigned' ? ' / 퇴사' : ''} / {monthLabel(month)} 급여 {periodLabel(month)}</p>
+            <p className="font-body text-[11px]" style={{ color: COLORS.muted }}>{TYPE_LABEL[employee.employment_type]}{employee.status === 'resigned' ? ' / 퇴사' : ''}</p>
           </div>
-          <MonthNav month={month} onChange={setMonth} />
+          {tab === 'pay' && <MonthNav month={month} onChange={setMonth} />}
+        </div>
+        {/* 시술 내역이 길어져도 결재, 서류를 바로 열 수 있게 탭으로 나눈다 */}
+        <div className="grid grid-cols-4 gap-1 mt-3 p-1 rounded-xl" style={{ background: COLORS.cardElev }}>
+          {[['pay', '급여'], ['approval', '결재'], ['docs', '서류'], ['record', '내 기록']].map(([id, label]) => (
+            <button key={id} onClick={() => setTab(id)} className="py-2 rounded-lg font-heading text-xs"
+              style={{ background: tab === id ? COLORS.card : 'transparent', color: tab === id ? COLORS.ink : COLORS.stone }}>{label}</button>
+          ))}
         </div>
 
-        {!data ? <Loading /> : (
+        {tab === 'approval' && <ApprovalPanel employee={employee} user={user} settings={settings} />}
+        {tab === 'docs' && <MyDocuments employee={employee} user={user} />}
+        {tab === 'record' && <MyRecord employee={employee} history={history} current={data && !final ? { month, result } : null} settings={settings} onOpen={(m) => { setMonth(m); setTab('pay'); }} />}
+
+        {tab === 'pay' && (!data ? <Loading /> : (
           <div className="md:grid md:grid-cols-[1fr_340px] md:gap-6 mt-4">
             {/* 휴대폰: 명세서가 맨 아래라서 위에 한 줄 요약을 둔다 */}
             <a href="#my-payslip" className="md:hidden flex items-center justify-between rounded-2xl px-4 py-3 mb-3" style={{ background: COLORS.ink, color: COLORS.white }}>
@@ -212,7 +222,12 @@ function MyPayroll({ user }) {
                         draftKey={`payroll_entry_${employee.id}_${month}`} saving={saving} onSave={saveEntry} onCancel={() => setEditing(null)} />
                     </div>
                   )}
-                  <EntryList entries={data.entries} editable={editable} onEdit={setEditing} onDelete={deleteEntry} editingId={editing?.id} />
+                  <EntryList entries={showAll ? data.entries : data.entries.slice(-8)} editable={editable} onEdit={setEditing} onDelete={deleteEntry} editingId={editing?.id} />
+                  {data.entries.length > 8 && (
+                    <button onClick={() => setShowAll(v => !v)} className="w-full mt-2 py-2 rounded-xl font-body text-xs" style={{ background: COLORS.cardElev, color: COLORS.stone }}>
+                      {showAll ? '최근 8건만 보기' : `전체 ${data.entries.length}건 보기 (지금은 최근 8건)`}
+                    </button>
+                  )}
                 </>
               )}
 
@@ -223,8 +238,6 @@ function MyPayroll({ user }) {
               )}
               {data.extras.some(x => x.kind === 'deduction') && <ExtrasEditor kind="deduction" items={data.extras} editable={false} month={month} />}
 
-              <ApprovalPanel employee={employee} user={user} settings={settings} />
-              <MyDocuments employee={employee} user={user} />
             </div>
 
             <div id="my-payslip" className="mt-6 md:mt-0 space-y-3 md:sticky md:top-4 self-start">
@@ -233,31 +246,48 @@ function MyPayroll({ user }) {
               {final && <Btn tone="soft" className="w-full" onClick={() => printPayslip(employee, result, month, monthRow, settings.company)}><Printer size={14} /> 명세서 인쇄, PDF 저장</Btn>}
               {editable && <Btn tone="primary" className="w-full" onClick={submit}><Send size={14} /> {monthLabel(month)} 원장님께 제출</Btn>}
 
-              {history.length > 0 && (
-                <Card>
-                  <p className="font-heading text-sm mb-2">지난 급여</p>
-                  {history.slice(0, 12).map(h => (
-                    <button key={h.month} onClick={() => setMonth(h.month)} className="w-full flex items-center justify-between py-1.5 font-body text-xs">
-                      <span style={{ color: h.month === month ? COLORS.primary : COLORS.ink }}>{monthLabel(h.month)}</span>
-                      <span className="flex items-center gap-2">
-                        {h.result && <span className="font-mono">{won(h.result.net)}</span>}
-                        <StatusBadge status={monthStatus(h)} />
-                      </span>
-                    </button>
-                  ))}
-                  {years.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t" style={{ borderColor: COLORS.light }}>
-                      {years.map(y => (
-                        <Btn key={y} small tone="soft" onClick={() => printAnnualStatement(employee, y, confirmedMonths, settings.company)}><FileText size={12} /> {y}년 지급 내역</Btn>
-                      ))}
-                    </div>
-                  )}
-                </Card>
-              )}
             </div>
           </div>
-        )}
+        ))}
       </div>
     </>
+  );
+}
+
+// ── 내 기록: 월별 추이, 지난 급여, 연간 지급 내역 ─────
+function MyRecord({ employee, history, current, settings, onOpen }) {
+  const months = lastMonths(12, currentPayMonth());
+  const byMonth = Object.fromEntries(history.filter(h => h.result).map(h => [h.month, h.result]));
+  if (current) byMonth[current.month] = current.result;
+  const freelancer = employee.employment_type === 'freelancer';
+  const sales = months.map(m => ({ month: m, value: byMonth[m] ? (byMonth[m].sales || 0) - (byMonth[m].discount || 0) + (byMonth[m].product || 0) : 0 }));
+  const net = months.map(m => ({ month: m, value: byMonth[m]?.net || 0 }));
+  const confirmedMonths = history.filter(h => h.status === 'confirmed' && h.result);
+  const years = [...new Set(confirmedMonths.map(h => h.month.slice(0, 4)))];
+  return (
+    <div className="space-y-3 mt-4">
+      {freelancer && <MonthlyBars title="월별 매출" data={sales} format={man} note="할인 뺌, 점판 포함 / 이번 달은 지금까지" />}
+      <MonthlyBars title="월별 실수령" data={net} format={man} note={current ? '이번 달은 예상 금액' : ''} />
+      <Card>
+        <p className="font-heading text-sm mb-2">지난 급여</p>
+        {history.slice(0, 24).map(h => (
+          <button key={h.month} onClick={() => onOpen(h.month)} className="w-full flex items-center justify-between py-1.5 font-body text-xs">
+            <span>{monthLabel(h.month)}</span>
+            <span className="flex items-center gap-2">
+              {h.result && <span className="font-mono">{won(h.result.net)}</span>}
+              <StatusBadge status={monthStatus(h)} />
+            </span>
+          </button>
+        ))}
+        {!history.length && <p className="font-body text-xs" style={{ color: COLORS.muted }}>아직 기록이 없습니다</p>}
+        {years.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t" style={{ borderColor: COLORS.light }}>
+            {years.map(y => (
+              <Btn key={y} small tone="soft" onClick={() => printAnnualStatement(employee, y, confirmedMonths, settings.company)}><FileText size={12} /> {y}년 지급 내역</Btn>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }

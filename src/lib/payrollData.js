@@ -261,3 +261,28 @@ export async function fullBackup(userId) {
 }
 
 export const leaveLabel = (l) => `${LEAVE_KINDS[l.kind]?.label || l.kind} ${l.start_date}${l.end_date && l.end_date !== l.start_date ? ` ~ ${l.end_date}` : ''}${l.hours ? ` (${l.hours}시간)` : ''}`;
+
+// ── 결재 서명 (본인 것만 읽고 쓴다. 결재 문서에는 그 순간의 서명을 따로 남긴다) ──
+export async function loadMySignature(userId) {
+  const { data } = await supabase.from('payroll_signatures').select('image').eq('user_id', userId).maybeSingle();
+  return data?.image || null;
+}
+export async function saveMySignature(userId, image) {
+  const { error } = await supabase.from('payroll_signatures').upsert({ user_id: userId, image, updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+
+// 결재 문서 인쇄. doc = { no, kindLabel, title, rows: [[항목, 값]], requester, requestedAt, requestSignature, approver, decidedAt, decidedSignature, status, note }
+export function printApprovalDoc(doc, company = {}) {
+  const sig = (img, name) => (img ? `<img src="${img}" style="height:44px;max-width:120px;object-fit:contain">` : `<span style="font-size:15px">${esc(name || '')}</span>`);
+  const stamp = doc.status === 'approved' ? '승인' : doc.status === 'rejected' ? '반려' : doc.status === 'canceled' ? '취소' : '결재 대기';
+  const body = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+<div><h1>${esc(doc.kindLabel)}</h1><p>${esc(company.name || 'HSSUP')} / 문서번호 ${esc(doc.no)}</p></div>
+<table style="width:auto;min-width:240px;text-align:center"><tr><th style="text-align:center">기안</th><th style="text-align:center">결재</th></tr>
+<tr><td style="height:56px;text-align:center">${sig(doc.requestSignature, doc.requester)}</td><td style="text-align:center">${doc.status === 'pending' ? '' : sig(doc.decidedSignature, doc.approver)}</td></tr>
+<tr><td style="text-align:center;font-size:11px">${esc(doc.requester)}<br>${esc((doc.requestedAt || '').slice(0, 10))}</td><td style="text-align:center;font-size:11px">${esc(doc.approver || '원장')}<br>${esc((doc.decidedAt || '').slice(0, 10))} ${stamp}</td></tr></table></div>
+<table><tr><th style="width:110px">제목</th><td>${esc(doc.title)}</td></tr>
+${doc.rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}
+${doc.note ? `<tr><th>결재 의견</th><td>${esc(doc.note)}</td></tr>` : ''}</table>`;
+  openPrint(`${doc.kindLabel} ${doc.title}`, body);
+}
