@@ -1297,11 +1297,12 @@ const TABLE_LABEL = {
 const FIELD_LABEL = {
   date: '날짜', customer: '고객', pay_method: '결제', visit_type: '신/재', service: '시술', sales: '시술금액', product: '점판', product_name: '점판제품',
   discount: '할인', discount_note: '할인내용', route: '경로', keyword: '키워드', amount: '금액', description: '내용', kind: '종류',
-  status: '상태', goal: '목표', return_note: '돌려보낸 말', tax_override: '확정값', name: '이름', title: '직급', base_pay: '지원금/기본급',
+  status: '상태', goal: '목표', return_note: '돌려보낸 말', tax_override: '확정값', name: '이름', title: '직급, 제목', base_pay: '지원금/기본급',
   employment_type: '고용형태', incentive_type: '인센티브', incentive_rate: '인센티브%', hire_date: '입사일', resign_date: '퇴사일',
   probation_end: '수습종료', probation_rate: '수습지급률', user_id: '앱 연결', meal_allowance: '식대', dependents: '가족 수',
   insured_wage: '보수월액', children: '자녀 수', tax_rate_choice: '원천징수 비율', cash_handed: '현금 전달', cash_receipt: '현금영수증',
   paid_at: '지급일', paid_method: '지급 방법', viewed_at: '명세서 열람', start_date: '시작일', end_date: '끝나는 날', category: '분류',
+  body: '내용', place: '출장지', needed_date: '날짜', decision_note: '결재 의견', reason: '사유',
 };
 const SKIP_FIELDS = ['updated_at', 'created_at', 'id', 'employee_id', 'month', 'created_by', 'legacy', 'result', 'confirmed_at', 'confirmed_by', 'submitted_at', 'decided_at', 'decided_by'];
 const show = (v) => (v === null || v === undefined || v === '' ? '(빈칸)' : typeof v === 'object' ? JSON.stringify(v) : typeof v === 'number' && Math.abs(v) >= 1000 ? won(v) : String(v));

@@ -846,8 +846,8 @@ export default function HSSUPApp() {
             box-shadow: 0 0 40px rgba(0,0,0,0.08);
           }
         }
-        /* 💰 급여 화면은 PC에서 표를 넓게 본다 */
-        @media (min-width: 900px) {
+        /* 💰 급여 화면은 PC에서 표를 넓게 본다. 화면 배치(md:)가 바뀌는 768px 과 같은 기준이어야 찌그러지지 않는다 */
+        @media (min-width: 768px) {
           .app-container.app-wide { max-width: 1180px; }
         }
       `}</style>

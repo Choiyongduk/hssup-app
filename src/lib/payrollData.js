@@ -243,7 +243,7 @@ export async function backupMonth(emp, month, entries, extras, result, userId) {
 // 급여 데이터 전체 (JSON) — 원장님 PC에 내려받고 비공개 저장소에도 한 부 남긴다
 export async function fullBackup(userId) {
   const tables = ['payroll_employees', 'payroll_employee_private', 'payroll_months', 'payroll_entries', 'payroll_extras', 'payroll_costs', 'payroll_recurring_costs',
-    'payroll_revenues', 'payroll_resignations', 'payroll_leaves', 'payroll_documents', 'payroll_settings'];
+    'payroll_revenues', 'payroll_resignations', 'payroll_leaves', 'payroll_approvals', 'payroll_documents', 'payroll_settings'];
   const out = { exported_at: new Date().toISOString(), tables: {} };
   for (const t of tables) {
     const key = t === 'payroll_employee_private' ? 'employee_id' : 'id';

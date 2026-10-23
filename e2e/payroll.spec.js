@@ -25,7 +25,7 @@ test('원장님: 급여 관리 탭이 모두 열린다', async ({ page }) => {
   await login(page, owner);
   await page.goto('/salary');
   await expect(page.getByRole('heading', { name: /급여 관리/ })).toBeVisible();
-  for (const tab of ['이번 달 현황', '손익표', '직원 관리', '근무, 휴가', '서류함', '수정 기록', '설정', '기존 데이터 가져오기']) {
+  for (const tab of ['이번 달 현황', '손익표', '직원 관리', '결재, 근무', '서류함', '수정 기록', '설정', '기존 데이터 가져오기']) {
     await page.getByRole('button', { name: tab, exact: true }).click();
     await page.waitForTimeout(800);
     await expect(page.locator('.animate-spin')).toHaveCount(0, { timeout: 15000 });
@@ -39,13 +39,17 @@ test('원장님: 급여 관리 탭이 모두 열린다', async ({ page }) => {
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('직원: 내 급여 화면이 열린다', async ({ page }) => {
+test('직원: 내 업무 화면의 탭이 모두 열린다', async ({ page }) => {
   test.skip(!staff.id || !staff.pw, 'E2E_STAFF_ID, E2E_STAFF_PW 가 없으면 건너뜀');
   const errors = watchErrors(page);
   await login(page, staff);
   await page.goto('/salary');
-  await expect(page.getByRole('heading', { name: /내 급여/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /내 업무/ })).toBeVisible();
   await expect(page.locator('.animate-spin')).toHaveCount(0, { timeout: 15000 });
   await expect(page.getByText(/실수령/).first()).toBeVisible();
+  for (const tab of ['결재', '서류', '내 기록', '급여']) {
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await page.waitForTimeout(800);
+  }
   expect(errors, errors.join('\n')).toEqual([]);
 });

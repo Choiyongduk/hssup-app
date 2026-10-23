@@ -23,7 +23,8 @@ const statusTone = (s) => (s === 'approved' ? { background: COLORS.ink, color: C
   : s === 'canceled' ? { background: COLORS.cardElev, color: COLORS.muted }
   : { background: COLORS.primary, color: COLORS.white });
 const statusLabel = (s) => APPROVAL_STATUS[s] || LEAVE_STATUS[s] || s;
-const lunchPolicy = (settings) => ({ per_month: Number(settings?.policy?.lunch_per_month) || DEFAULT_LUNCH.per_month, minutes: Number(settings?.policy?.lunch_minutes) || DEFAULT_LUNCH.minutes });
+const numOr = (v, d) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? d : Number(v));
+const lunchPolicy = (settings) => ({ per_month: numOr(settings?.policy?.lunch_per_month, DEFAULT_LUNCH.per_month), minutes: numOr(settings?.policy?.lunch_minutes, DEFAULT_LUNCH.minutes) || DEFAULT_LUNCH.minutes });
 const minutesText = (m) => (m % 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m / 60}시간`);
 const period = (a, b) => (b && b !== a ? `${a} ~ ${b}` : a || '');
 

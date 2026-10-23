@@ -38,6 +38,7 @@ function MyPayroll({ user }) {
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState('pay');   // pay 급여 / approval 결재 / docs 서류 / record 내 기록
   const [showAll, setShowAll] = useState(false);
+  const [prevCount, setPrevCount] = useState(0);   // 지난 급여 달 시술 건수 (미제출 안내용)
 
   useEffect(() => {
     Promise.all([
@@ -62,6 +63,12 @@ function MyPayroll({ user }) {
     supabase.from('payroll_months').select('month,status,result,paid_at').eq('employee_id', employee.id).order('month', { ascending: false }).limit(36)
       .then(({ data: rows }) => setHistory(rows || []));
   }, [employee, data?.monthRow?.status]);
+
+  useEffect(() => {
+    if (!employee) return;
+    supabase.from('payroll_entries').select('id', { count: 'exact', head: true }).eq('employee_id', employee.id).eq('month', shiftMonth(currentPayMonth(), -1))
+      .then(({ count }) => setPrevCount(count || 0));
+  }, [employee]);
 
   // 확정 명세서를 처음 열면 열람 시각을 남긴다 (임금명세서 교부 증빙)
   useEffect(() => {
@@ -173,7 +180,7 @@ function MyPayroll({ user }) {
 
         {tab === 'approval' && <ApprovalPanel employee={employee} user={user} settings={settings} />}
         {tab === 'docs' && <MyDocuments employee={employee} user={user} />}
-        {tab === 'record' && <MyRecord employee={employee} history={history} current={data && !final ? { month, result } : null} settings={settings} onOpen={(m) => { setMonth(m); setTab('pay'); }} />}
+        {tab === 'record' && <MyRecord employee={employee} history={history} current={data && !final && month === currentPayMonth() ? { month, result } : null} settings={settings} onOpen={(m) => { setMonth(m); setTab('pay'); }} />}
 
         {tab === 'pay' && (!data ? <Loading /> : (
           <div className="md:grid md:grid-cols-[1fr_340px] md:gap-6 mt-4">
@@ -197,7 +204,8 @@ function MyPayroll({ user }) {
                 const prev = shiftMonth(currentPayMonth(), -1);
                 const prevRow = history.find(h => h.month === prev);
                 const hiredBefore = !employee.hire_date || employee.hire_date <= payPeriod(prev).end;
-                if (month === prev || employee.status !== 'active' || !hiredBefore || (prevRow && prevRow.status !== 'draft')) return null;
+                const hasData = prevRow ? prevRow.status === 'draft' : prevCount > 0;
+                if (month === prev || employee.status !== 'active' || !hiredBefore || !hasData) return null;
                 return (
                   <button onClick={() => setMonth(prev)} className="w-full text-left rounded-2xl p-3 mb-3 font-body text-xs" style={{ background: COLORS.peach, color: COLORS.ink, border: `1px solid ${COLORS.primary}` }}>
                     {monthLabel(prev)} 급여({periodLabel(prev).split(',')[0]})를 아직 제출하지 않았습니다. 눌러서 확인하고 제출해주세요.
