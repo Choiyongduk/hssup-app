@@ -5,7 +5,7 @@ import { notifyUsers } from './notifications';
 import { compressImage } from './images';
 import {
   DEFAULT_TIERS, DEFAULT_SERVICES, DEFAULT_ROUTES, DEFAULT_INSURANCE, TYPE_LABEL, LEAVE_KINDS,
-  won, monthLabel, periodLabel, payPeriod, employeeNo, todayStr, addDays,
+  won, monthLabel, periodLabel, payPeriod, employeeNo, todayStr, addDays, termsFor,
 } from './payroll';
 
 export const PAYROLL_BUCKET = 'payroll-files';
@@ -121,10 +121,11 @@ export function printPayslip(employee, result, month, monthRow = null, company =
   const deductTotal = result.lines.filter(l => l.kind === 'deduct').reduce((s, l) => s + l.amount, 0);
   const att = result.attendance;
   const payDay = monthRow?.paid_at || result.payDay || payPeriod(month).payDay;
-  const body = `<h1>${esc(company.name || 'HSSUP')} ${monthLabel(month)} ${regular ? '임금명세서' : '지급명세서'}</h1>
-<table class="meta"><tr><td>성명</td><td>${esc(employee.name)}${employee.title ? ` (${esc(employee.title)})` : ''}</td><td>사원번호</td><td>${employeeNo(employee)}</td></tr>
-<tr><td>고용 형태</td><td>${TYPE_LABEL[employee.employment_type]}</td><td>${employee.birth_date ? '생년월일' : ''}</td><td>${esc(employee.birth_date || '')}</td></tr>
-<tr><td>급여 기간</td><td>${esc(periodLabel(month).split(',')[0])}</td><td>지급일</td><td>${esc(payDay)}</td></tr>
+  const t = termsFor(employee);
+  const body = `<h1>${esc(company.name || 'HSSUP')} ${monthLabel(month)} ${t.slip}</h1>
+<table class="meta"><tr><td>성명</td><td>${esc(employee.name)}${employee.title ? ` (${esc(employee.title)})` : ''}</td><td>${regular ? '사원번호' : '관리번호'}</td><td>${employeeNo(employee)}</td></tr>
+<tr><td>${regular ? '고용 형태' : '계약 형태'}</td><td>${TYPE_LABEL[employee.employment_type]}</td><td>${employee.birth_date ? '생년월일' : ''}</td><td>${esc(employee.birth_date || '')}</td></tr>
+<tr><td>${t.period}</td><td>${esc(periodLabel(month).split(',')[0])}</td><td>지급일</td><td>${esc(payDay)}</td></tr>
 ${regular && att ? `<tr><td>근로일수</td><td>${att.workedDays}일 / 소정 ${att.scheduled}일</td><td>근로시간</td><td>${att.workHours}시간${att.overtimeHours ? ` (추가근무 ${att.overtimeHours}시간)` : ''}</td></tr>` : ''}</table>
 <h2>지급</h2><table><tr><th>항목 (계산 방법)</th><th class="r">금액</th></tr>${rows('pay', '')}<tr><th>지급 합계</th><th class="r">${won(result.gross)}</th></tr></table>
 <h2>공제</h2><table><tr><th>항목 (계산 방법)</th><th class="r">금액</th></tr>${rows('deduct', '-')}<tr><th>공제 합계</th><th class="r">-${won(deductTotal)}</th></tr></table>
@@ -132,7 +133,7 @@ ${result.lines.some(l => l.kind === 'plus') ? `<h2>더하는 금액</h2><table>$
 <div class="net">실수령액 ${won(result.net)}</div>
 ${(result.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join('')}
 ${regular ? '<p class="note">이 명세서는 근로기준법 제48조 제2항에 따른 임금명세서입니다.</p>' : ''}`;
-  openPrint(`${employee.name} ${monthLabel(month)} 명세서`, body);
+  openPrint(`${employee.name} ${monthLabel(month)} ${t.slip}`, body);
 }
 
 const companyBlock = (c) => `<div class="stamp">${esc(todayStr().replace(/-/g, '. '))}<br><br>${esc(c.name || 'HSSUP')}<br>${c.address ? esc(c.address) + '<br>' : ''}${c.biz_no ? '사업자등록번호 ' + esc(c.biz_no) + '<br>' : ''}대표 ${esc(c.owner || '')} (인)</div>`;
@@ -140,15 +141,19 @@ const companyBlock = (c) => `<div class="stamp">${esc(todayStr().replace(/-/g, '
 // 재직증명서 / 경력증명서
 export function printCertificate(kind, employee, company = {}, purpose = '') {
   const career = kind === 'career';
-  const title = career ? '경력증명서' : '재직증명서';
+  const freelancer = employee.employment_type === 'freelancer';
+  // 프리랜서는 재직, 경력 증명이 아니라 용역 계약, 수행 확인 (근로자식 표현을 남기지 않는다)
+  const title = freelancer ? (career ? '용역 수행 확인서' : '용역 계약 확인서') : (career ? '경력증명서' : '재직증명서');
   const until = career ? (employee.resign_date || todayStr()) : '현재';
   const body = `<h1 style="text-align:center;font-size:26px;margin:24px 0 32px">${title}</h1>
 <table><tr><th>성명</th><td>${esc(employee.name)}</td><th>생년월일</th><td>${esc(employee.birth_date || '')}</td></tr>
-<tr><th>소속</th><td>${esc(company.name || 'HSSUP')}</td><th>직위</th><td>${esc(employee.title || '')}</td></tr>
-<tr><th>담당 업무</th><td colspan="3">${esc(employee.job_desc || employee.title || '')}</td></tr>
-<tr><th>${career ? '근무 기간' : '입사일'}</th><td colspan="3">${esc(employee.hire_date || '')}${career ? ` ~ ${esc(until)}` : ' ~ 현재'}</td></tr>
+<tr><th>${freelancer ? '계약처' : '소속'}</th><td>${esc(company.name || 'HSSUP')}</td><th>${freelancer ? '분야' : '직위'}</th><td>${esc(employee.title || '')}</td></tr>
+<tr><th>${freelancer ? '용역 내용' : '담당 업무'}</th><td colspan="3">${esc(employee.job_desc || employee.title || '')}</td></tr>
+<tr><th>${freelancer ? (career ? '계약 기간' : '계약 시작일') : (career ? '근무 기간' : '입사일')}</th><td colspan="3">${esc(employee.hire_date || '')}${career ? ` ~ ${esc(until)}` : ' ~ 현재'}</td></tr>
 <tr><th>용도</th><td colspan="3">${esc(purpose || '제출용')}</td></tr></table>
-<p class="cert">위 사람은 ${career ? '위 기간 동안 당사에서 근무하였음을' : '현재 당사에 재직 중임을'} 증명합니다.</p>${companyBlock(company)}`;
+<p class="cert">위 사람은 ${freelancer
+    ? (career ? '위 기간 동안 당사와 용역 계약을 맺고 용역을 수행하였음을' : '현재 당사와 용역 계약을 맺고 있음을')
+    : (career ? '위 기간 동안 당사에서 근무하였음을' : '현재 당사에 재직 중임을')} ${freelancer ? '확인합니다' : '증명합니다'}.</p>${companyBlock(company)}`;
   openPrint(`${employee.name} ${title}`, body);
 }
 

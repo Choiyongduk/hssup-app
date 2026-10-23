@@ -5,7 +5,7 @@ import { toast } from '../lib/toast';
 import { confirmDialog } from '../lib/dialog';
 import { PageIntro } from '../components/common';
 import {
-  TYPE_LABEL, won, man, shiftMonth, monthLabel, calcPay, currentPayMonth, payPeriod, periodLabel, monthStatus, incentiveInfo, lastMonths,
+  TYPE_LABEL, won, man, termsFor, shiftMonth, monthLabel, calcPay, currentPayMonth, payPeriod, periodLabel, monthStatus, incentiveInfo, lastMonths,
 } from '../lib/payroll';
 import { loadSettings, fetchMonth, notifyOwner, printPayslip, printAnnualStatement } from '../lib/payrollData';
 import {
@@ -85,7 +85,7 @@ function MyPayroll({ user }) {
         <div className="px-5">
           <Card>
             <p className="font-body text-sm leading-relaxed" style={{ color: COLORS.ink }}>
-              아직 급여 직원으로 연결되지 않은 계정입니다. 원장님께 아래 아이디로 연결을 요청하시면 이 화면에서 급여를 입력하고 명세서를 확인할 수 있습니다.
+              아직 연결되지 않은 계정입니다. 원장님께 아래 아이디로 연결을 요청하시면 이 화면에서 시술 내역을 입력하고 정산 내역을 확인할 수 있습니다.
             </p>
             <p className="font-mono text-sm mt-3 p-3 rounded-xl" style={{ background: COLORS.cardElev }}>{user.username || user.email || user.name}</p>
           </Card>
@@ -98,6 +98,7 @@ function MyPayroll({ user }) {
   const status = monthStatus(monthRow);
   const editable = employee.status === 'active' && (monthRow?.status || 'draft') === 'draft';
   const isFreelancer = employee.employment_type === 'freelancer';
+  const t = termsFor(employee);   // 프리랜서는 정산, 계약 용어
   const final = monthRow?.status === 'confirmed' && monthRow?.result;
   const result = data && (final ? monthRow.result
     : calcPay({ employee, month, entries: data.entries, extras: data.extras, settings, override: monthRow?.tax_override, leaves: data.leaves }));
@@ -152,10 +153,10 @@ function MyPayroll({ user }) {
 
   const submit = async () => {
     if (isFreelancer && !data.entries.length && !(await confirmDialog('시술 내역이 없습니다. 그래도 제출할까요?'))) return;
-    if (!(await confirmDialog(`${monthLabel(month)} 급여를 원장님께 제출합니다. 제출하면 원장님이 돌려보내기 전까지 고칠 수 없습니다.`, { confirmText: '제출' }))) return;
+    if (!(await confirmDialog(`${monthLabel(month)} ${t.pay}을 원장님께 제출합니다. 제출하면 원장님이 돌려보내기 전까지 고칠 수 없습니다.`, { confirmText: '제출' }))) return;
     if (await saveMonth({ status: 'submitted', submitted_at: new Date().toISOString(), return_note: null })) {
       toast('제출했습니다');
-      notifyOwner('급여 제출', `${employee.name}님이 ${monthLabel(month)} 급여를 제출했습니다.`);
+      notifyOwner(`${t.pay} 제출`, `${employee.name}님이 ${monthLabel(month)} ${t.pay}을 제출했습니다.`);
     }
   };
 
@@ -166,13 +167,13 @@ function MyPayroll({ user }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-heading text-base">{employee.name} {employee.title && <span className="font-body text-xs" style={{ color: COLORS.stone }}>{employee.title}</span>}</p>
-            <p className="font-body text-[11px]" style={{ color: COLORS.muted }}>{TYPE_LABEL[employee.employment_type]}{employee.status === 'resigned' ? ' / 퇴사' : ''}</p>
+            <p className="font-body text-[11px]" style={{ color: COLORS.muted }}>{TYPE_LABEL[employee.employment_type]}{employee.status === 'resigned' ? ` / ${t.leave}` : ''}</p>
           </div>
           {tab === 'pay' && <MonthNav month={month} onChange={setMonth} />}
         </div>
         {/* 시술 내역이 길어져도 결재, 서류를 바로 열 수 있게 탭으로 나눈다 */}
         <div className="grid grid-cols-4 gap-1 mt-3 p-1 rounded-xl" style={{ background: COLORS.cardElev }}>
-          {[['pay', '급여'], ['approval', '결재'], ['docs', '서류'], ['record', '내 기록']].map(([id, label]) => (
+          {[['pay', t.pay], ['approval', '결재'], ['docs', '서류'], ['record', '내 기록']].map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)} className="py-2 rounded-lg font-heading text-xs"
               style={{ background: tab === id ? COLORS.card : 'transparent', color: tab === id ? COLORS.ink : COLORS.stone }}>{label}</button>
           ))}
@@ -186,7 +187,7 @@ function MyPayroll({ user }) {
           <div className="md:grid md:grid-cols-[1fr_340px] md:gap-6 mt-4">
             {/* 휴대폰: 명세서가 맨 아래라서 위에 한 줄 요약을 둔다 */}
             <a href="#my-payslip" className="md:hidden flex items-center justify-between rounded-2xl px-4 py-3 mb-3" style={{ background: COLORS.ink, color: COLORS.white }}>
-              <span className="font-body text-xs" style={{ opacity: 0.75 }}>{final ? '실수령' : '예상 실수령'}{isFreelancer ? ` / 매출 ${won(result.sales)}` : ''}</span>
+              <span className="font-body text-xs" style={{ opacity: 0.75 }}>{final ? t.net : `예상 ${t.net}`}{isFreelancer ? ` / 매출 ${won(result.sales)}` : ''}</span>
               <span className="font-display text-lg">{won(result.net)}</span>
             </a>
             <div className="min-w-0">
@@ -208,14 +209,14 @@ function MyPayroll({ user }) {
                 if (month === prev || employee.status !== 'active' || !hiredBefore || !hasData) return null;
                 return (
                   <button onClick={() => setMonth(prev)} className="w-full text-left rounded-2xl p-3 mb-3 font-body text-xs" style={{ background: COLORS.peach, color: COLORS.ink, border: `1px solid ${COLORS.primary}` }}>
-                    {monthLabel(prev)} 급여({periodLabel(prev).split(',')[0]})를 아직 제출하지 않았습니다. 눌러서 확인하고 제출해주세요.
+                    {monthLabel(prev)} {t.pay}({periodLabel(prev).split(',')[0]})을 아직 제출하지 않았습니다. 눌러서 확인하고 제출해주세요.
                   </button>
                 );
               })()}
               {(monthRow?.status || 'draft') !== 'draft' && (
                 <div className="rounded-2xl p-3 mb-3 font-body text-xs" style={{ background: COLORS.cardElev, color: COLORS.stone }}>
                   {monthRow.status === 'submitted' ? '제출한 달입니다. 원장님 확인을 기다리고 있습니다. 고칠 내용이 있으면 원장님께 돌려보내기를 요청해주세요.'
-                    : monthRow.paid_at ? `지급이 끝난 달입니다 (${monthRow.paid_at}).` : '확정된 달입니다. 명세서를 확인해주세요.'}
+                    : monthRow.paid_at ? `지급이 끝난 달입니다 (${monthRow.paid_at}).` : `확정된 달입니다. ${t.slip}를 확인해주세요.`}
                 </div>
               )}
 
@@ -251,7 +252,7 @@ function MyPayroll({ user }) {
             <div id="my-payslip" className="mt-6 md:mt-0 space-y-3 md:sticky md:top-4 self-start">
               {isFreelancer && !final && <GoalProgress result={result} goal={monthRow?.goal} editable={editable} onGoal={(g) => saveMonth({ goal: g })} />}
               <PayslipCard employee={employee} result={result} month={month} status={status} monthRow={monthRow} />
-              {final && <Btn tone="soft" className="w-full" onClick={() => printPayslip(employee, result, month, monthRow, settings.company)}><Printer size={14} /> 명세서 인쇄, PDF 저장</Btn>}
+              {final && <Btn tone="soft" className="w-full" onClick={() => printPayslip(employee, result, month, monthRow, settings.company)}><Printer size={14} /> {t.slip} 인쇄, PDF 저장</Btn>}
               {editable && <Btn tone="primary" className="w-full" onClick={submit}><Send size={14} /> {monthLabel(month)} 원장님께 제출</Btn>}
 
             </div>
@@ -268,6 +269,7 @@ function MyRecord({ employee, history, current, settings, onOpen }) {
   const byMonth = Object.fromEntries(history.filter(h => h.result).map(h => [h.month, h.result]));
   if (current) byMonth[current.month] = current.result;
   const freelancer = employee.employment_type === 'freelancer';
+  const t = termsFor(employee);
   const sales = months.map(m => ({ month: m, value: byMonth[m] ? (byMonth[m].sales || 0) - (byMonth[m].discount || 0) + (byMonth[m].product || 0) : 0 }));
   const net = months.map(m => ({ month: m, value: byMonth[m]?.net || 0 }));
   const confirmedMonths = history.filter(h => h.status === 'confirmed' && h.result);
@@ -275,9 +277,9 @@ function MyRecord({ employee, history, current, settings, onOpen }) {
   return (
     <div className="space-y-3 mt-4">
       {freelancer && <MonthlyBars title="월별 매출" data={sales} format={man} note="할인 뺌, 점판 포함 / 이번 달은 지금까지" />}
-      <MonthlyBars title="월별 실수령" data={net} format={man} note={current ? '이번 달은 예상 금액' : ''} />
+      <MonthlyBars title={`월별 ${t.net}`} data={net} format={man} note={current ? '이번 달은 예상 금액' : ''} />
       <Card>
-        <p className="font-heading text-sm mb-2">지난 급여</p>
+        <p className="font-heading text-sm mb-2">지난 {t.pay}</p>
         {history.slice(0, 24).map(h => (
           <button key={h.month} onClick={() => onOpen(h.month)} className="w-full flex items-center justify-between py-1.5 font-body text-xs">
             <span>{monthLabel(h.month)}</span>

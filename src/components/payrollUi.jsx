@@ -3,7 +3,7 @@ import { COLORS } from '../lib/colors';
 import { toast } from '../lib/toast';
 import { useDraft } from '../hooks';
 import {
-  PAY_METHODS, STATUS_LABEL, TYPE_LABEL, won, man, shiftMonth, monthLabel, todayStr, entryFlags, entryTotal, sumBy,
+  PAY_METHODS, STATUS_LABEL, TYPE_LABEL, termsFor, won, man, shiftMonth, monthLabel, todayStr, entryFlags, entryTotal, sumBy,
   inPeriod, payPeriod, periodLabel, employeeNo,
 } from '../lib/payroll';
 import { uploadPayrollFile, openPayrollFile } from '../lib/payrollData';
@@ -146,14 +146,14 @@ export function PayslipCard({ employee, result, month, status, monthRow, compact
     <Card>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-heading text-sm" style={{ color: COLORS.ink }}>{monthLabel(month)} {final ? (employee.employment_type === 'regular' ? '임금명세서' : '지급명세서') : '예상 급여'}</p>
+          <p className="font-heading text-sm" style={{ color: COLORS.ink }}>{monthLabel(month)} {final ? termsFor(employee).slip : termsFor(employee).expected}</p>
           <p className="font-body text-[11px]" style={{ color: COLORS.muted }}>{employee.name} / {employeeNo(employee)} / {TYPE_LABEL[employee.employment_type]}</p>
           <p className="font-body text-[11px]" style={{ color: COLORS.muted }}>{periodLabel(month).split(',')[0]}, 지급일 {monthRow?.paid_at || result.payDay || payPeriod(month).payDay}</p>
         </div>
         <StatusBadge status={status} />
       </div>
       <div className="rounded-xl p-4 mt-3 text-center" style={{ background: COLORS.ink }}>
-        <p className="font-body text-[11px]" style={{ color: COLORS.white, opacity: 0.7 }}>실수령액</p>
+        <p className="font-body text-[11px]" style={{ color: COLORS.white, opacity: 0.7 }}>{termsFor(employee).net}</p>
         <p className="font-display text-3xl mt-1" style={{ color: COLORS.white }}>{won(result.net)}</p>
       </div>
       {!compact && (
@@ -186,7 +186,7 @@ export function PayslipCard({ employee, result, month, status, monthRow, compact
           {monthRow?.paid_at && <p className="font-body text-[11px] mt-2" style={{ color: COLORS.stone }}>지급 완료 {monthRow.paid_at}{monthRow.paid_method ? ` (${monthRow.paid_method})` : ''}</p>}
           {showViewed && final && (
             <p className="font-body text-[11px] mt-1" style={{ color: monthRow?.viewed_at ? COLORS.stone : '#D35400' }}>
-              {monthRow?.viewed_at ? `직원 열람 ${new Date(monthRow.viewed_at).toLocaleString('ko-KR')}` : '직원이 아직 명세서를 열어보지 않았습니다'}
+              {monthRow?.viewed_at ? `열람 ${new Date(monthRow.viewed_at).toLocaleString('ko-KR')}` : `아직 ${termsFor(employee).slip}를 열어보지 않았습니다`}
             </p>
           )}
         </>

@@ -6,7 +6,7 @@ import { confirmDialog } from '../lib/dialog';
 import { notifyUsers } from '../lib/notifications';
 import { PageIntro } from '../components/common';
 import {
-  COST_CATEGORIES, REVENUE_CATEGORIES, RESIGN_REASONS, RESIGN_CHECKLIST, TYPE_LABEL, DEFAULT_INSURANCE, LEGACY_DOC_URL, LEGACY_REMAP_FROM,
+  COST_CATEGORIES, REVENUE_CATEGORIES, RESIGN_CHECKLIST, TYPE_LABEL, termsFor, DEFAULT_INSURANCE, LEGACY_DOC_URL, LEGACY_REMAP_FROM,
   won, man, thisMonth, shiftMonth, monthLabel, payPeriod, payMonthOf, periodLabel, lastMonths, todayStr, addMonthsToDate, daysBetween, dDay,
   calcPay, entryFlags, entryTotal, groupSum, sumBy, severanceCalc, fromFirestoreFields, parseLegacy, monthStatus, cashSummary,
   pensionLimits, employeeNo, DEFAULT_WORK_DAYS,
@@ -30,7 +30,7 @@ import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Se
 const TABS = [
   { id: 'overview', label: '이번 달 현황', short: '현황' },
   { id: 'pnl', label: '손익표', short: '손익' },
-  { id: 'staff', label: '직원 관리', short: '직원' },
+  { id: 'staff', label: '인력 관리', short: '인력' },
   { id: 'leave', label: '결재, 근무', short: '결재' },
   { id: 'docs', label: '서류함', short: '서류' },
   { id: 'audit', label: '수정 기록', short: '기록' },
@@ -336,6 +336,7 @@ function PaidPanel({ month, monthRow, onSave }) {
 
 function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) {
   const { emp, monthRow, entries, extras, leaves, result, status } = row;
+  const t = termsFor(emp);
   const editable = (monthRow?.status || 'draft') !== 'confirmed';
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -366,16 +367,16 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
   };
 
   const confirmMonth = async () => {
-    if (!(await confirmDialog(`${emp.name} ${monthLabel(month)} 급여를 실수령 ${won(result.net)}으로 확정합니다. 확정하면 내역이 잠기고 직원에게 명세서가 열립니다.`, { confirmText: '확정' }))) return;
+    if (!(await confirmDialog(`${emp.name} ${monthLabel(month)} ${t.pay}을 ${t.net} ${won(result.net)}으로 확정합니다. 확정하면 내역이 잠기고 ${t.slip}가 열립니다.`, { confirmText: '확정' }))) return;
     const fresh = calcPay({ employee: emp, month, entries, extras, settings, override: monthRow?.tax_override, leaves });
     if (await saveMonth({ status: 'confirmed', confirmed_at: new Date().toISOString(), confirmed_by: user.id, result: fresh, return_note: null })) {
       toast('확정했습니다');
-      if (emp.user_id) notifyUsers({ title: '급여 명세서', body: `${monthLabel(month)} 급여가 확정됐습니다. 실수령 ${won(fresh.net)}`, url: '/salary', userIds: emp.user_id });
+      if (emp.user_id) notifyUsers({ title: t.slip, body: `${monthLabel(month)} ${t.pay}이 확정됐습니다. ${t.net} ${won(fresh.net)}`, url: '/salary', userIds: emp.user_id });
       backupMonth(emp, month, entries, extras, fresh, user.id).catch(e => toast('백업을 남기지 못했습니다: ' + e.message));
     }
   };
   const unconfirm = async () => {
-    if (!(await confirmDialog('확정을 취소하고 제출 상태로 되돌립니다. 직원 명세서는 다시 예상 급여로 바뀌고, 지급 기록도 지워집니다.'))) return;
+    if (!(await confirmDialog(`확정을 취소하고 제출 상태로 되돌립니다. ${t.slip}는 다시 ${t.expected}으로 바뀌고, 지급 기록도 지워집니다.`))) return;
     if (await saveMonth({ status: 'submitted', confirmed_at: null, confirmed_by: null, result: null, paid_at: null, paid_method: null, paid_note: null })) toast('확정을 취소했습니다');
   };
   const sendBack = async () => {
@@ -383,14 +384,14 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
     if (await saveMonth({ status: 'draft', return_note: note })) {
       toast('돌려보냈습니다');
       setReturnNote(null);
-      if (emp.user_id) notifyUsers({ title: '급여 다시 확인', body: `원장님이 ${monthLabel(month)} 급여를 돌려보냈습니다: ${note}`, url: '/salary', userIds: emp.user_id });
+      if (emp.user_id) notifyUsers({ title: `${t.pay} 다시 확인`, body: `원장님이 ${monthLabel(month)} ${t.pay}을 돌려보냈습니다: ${note}`, url: '/salary', userIds: emp.user_id });
     }
   };
   const markPaid = async (patch) => {
     if (await saveMonth(patch)) {
       if (patch.paid_at) {
         toast('지급 완료로 표시했습니다');
-        if (emp.user_id) notifyUsers({ title: '급여 지급', body: `${monthLabel(month)} 급여 ${won(result.net)}이 지급됐습니다.`, url: '/salary', userIds: emp.user_id });
+        if (emp.user_id) notifyUsers({ title: `${t.pay} 지급`, body: `${monthLabel(month)} ${t.pay} ${won(result.net)}이 지급됐습니다.`, url: '/salary', userIds: emp.user_id });
       }
     }
   };
@@ -439,7 +440,7 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
 
   return (
     <>
-      <button onClick={onBack} className="flex items-center gap-1 font-body text-xs mb-3" style={{ color: COLORS.stone }}><ChevronLeft size={14} /> 직원 목록</button>
+      <button onClick={onBack} className="flex items-center gap-1 font-body text-xs mb-3" style={{ color: COLORS.stone }}><ChevronLeft size={14} /> 목록</button>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-heading text-lg">{emp.name} <span className="font-body text-xs" style={{ color: COLORS.muted }}>{emp.title || ''} / {TYPE_LABEL[emp.employment_type]} / {employeeNo(emp)}</span></p>
@@ -448,7 +449,7 @@ function EmployeeMonthDetail({ user, row, month, settings, onBack, onChanged }) 
         <div className="flex flex-wrap gap-2">
           {!editable ? (
             <>
-              <Btn small tone="soft" onClick={() => printPayslip(emp, result, month, monthRow, settings.company)}><Printer size={13} /> 명세서</Btn>
+              <Btn small tone="soft" onClick={() => printPayslip(emp, result, month, monthRow, settings.company)}><Printer size={13} /> {t.slip}</Btn>
               <Btn small tone="soft" onClick={unconfirm}><Undo2 size={13} /> 확정 취소</Btn>
             </>
           ) : (
@@ -844,7 +845,10 @@ function ProfitLoss({ month, setMonth, settings }) {
 }
 
 // =============================================================
-// 직원 관리 (입사, 수습, 4대보험 정보, 퇴사 처리, 재입사, 증명서)
+// 인력 관리 (정규직: 입사, 수습, 4대보험, 퇴사 / 프리랜서: 계약 시작, 시범 기간, 계약 종료 / 증명서)
+// 프리랜서 계약 종료 체크리스트 문구 (근로자식 표현을 남기지 않는다)
+const FREELANCER_CHECKLIST = { final_pay: '마지막 달 정산', documents: '용역 수행 확인서, 원천징수영수증 등 서류 전달', account_unlinked: '앱 계정 연결 해제' };
+const checklistLabel = (c, regular) => (regular ? c.label : FREELANCER_CHECKLIST[c.key] || c.label);
 // =============================================================
 const EMPTY_EMP = {
   name: '', title: '', employment_type: 'freelancer', base_pay: '', meal_allowance: '', incentive_type: 'tier', incentive_rate: '',
@@ -904,6 +908,7 @@ function EmployeeForm({ initial, onSave, onCancel }) {
   const [probMonths, setProbMonths] = useState(initial?.probation_end ? 'custom' : '');
   const set = (k) => (v) => setF(x => ({ ...x, [k]: v?.target ? v.target.value : v }));
   const regular = f.employment_type === 'regular';
+  const t = termsFor(f);
 
   const pickProbation = (v) => {
     setProbMonths(v);
@@ -915,8 +920,8 @@ function EmployeeForm({ initial, onSave, onCancel }) {
   const submit = () => {
     if (!f.name.trim()) return toast('이름을 입력해주세요');
     if (f.incentive_type === 'custom' && f.incentive_rate === '') return toast('고정 인센티브 %를 입력해주세요');
-    if (f.probation_end && !f.hire_date) return toast('수습을 정하려면 입사일을 입력해주세요');
-    if (f.probation_end && f.hire_date && f.probation_end < f.hire_date) return toast('수습 마지막 날이 입사일보다 빠릅니다');
+    if (f.probation_end && !f.hire_date) return toast(`${t.trial}을 정하려면 ${t.start}을 입력해주세요`);
+    if (f.probation_end && f.hire_date && f.probation_end < f.hire_date) return toast(`${t.trial} 마지막 날이 ${t.start}보다 빠릅니다`);
     if (!f.work_days.length) return toast('근무 요일을 하나 이상 골라주세요');
     onSave({
       name: f.name.trim(), title: f.title?.trim() || null, employment_type: f.employment_type,
@@ -939,7 +944,7 @@ function EmployeeForm({ initial, onSave, onCancel }) {
           <Chips options={['프리랜서 (3.3%)', '정규직 (4대보험)']} value={regular ? '정규직 (4대보험)' : '프리랜서 (3.3%)'}
             onChange={v => v && setF(x => ({ ...x, employment_type: v.startsWith('정규직') ? 'regular' : 'freelancer', incentive_type: v.startsWith('정규직') && !initial ? 'none' : x.incentive_type }))} />
         </Field>
-        <Field label={regular ? '월 기본급 (세전)' : '지원금'}><MoneyInput value={f.base_pay} onChange={set('base_pay')} /></Field>
+        <Field label={regular ? '월 기본급 (세전)' : t.base}><MoneyInput value={f.base_pay} onChange={set('base_pay')} /></Field>
         {regular && <Field label="식대 (월 20만 원까지 비과세)"><MoneyInput value={f.meal_allowance} onChange={set('meal_allowance')} /></Field>}
         <Field label="매출 인센티브" className="col-span-2">
           <Chips options={['구간별', '고정 %', '없음']} value={{ tier: '구간별', custom: '고정 %', none: '없음' }[f.incentive_type]}
@@ -966,27 +971,27 @@ function EmployeeForm({ initial, onSave, onCancel }) {
         </>
       )}
 
-      <p className="font-heading text-xs mt-5 mb-2" style={{ color: COLORS.ink }}>입사, 수습, 계약</p>
+      <p className="font-heading text-xs mt-5 mb-2" style={{ color: COLORS.ink }}>{regular ? '입사, 수습, 계약' : '계약 기간, 시범 기간'}</p>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Field label="입사일"><input type="date" value={f.hire_date || ''} onChange={e => { set('hire_date')(e); if (probMonths && probMonths !== 'custom') setF(x => ({ ...x, probation_end: addMonthsToDate(e.target.value, Number(probMonths)) })); }} className={inputCls} style={inputStyle} /></Field>
-        <Field label="수습 기간">
+        <Field label={t.start}><input type="date" value={f.hire_date || ''} onChange={e => { set('hire_date')(e); if (probMonths && probMonths !== 'custom') setF(x => ({ ...x, probation_end: addMonthsToDate(e.target.value, Number(probMonths)) })); }} className={inputCls} style={inputStyle} /></Field>
+        <Field label={`${t.trial} 기간`}>
           <select value={probMonths} onChange={e => pickProbation(e.target.value)} className={inputCls} style={inputStyle}>
-            <option value="">수습 없음</option>
+            <option value="">{t.trial} 없음</option>
             {[1, 2, 3, 6].map(n => <option key={n} value={n}>{n}개월</option>)}
             <option value="custom">날짜 직접 입력</option>
           </select>
         </Field>
         {probMonths !== '' && (
           <>
-            <Field label="수습 마지막 날"><input type="date" value={f.probation_end || ''} onChange={set('probation_end')} className={inputCls} style={inputStyle} /></Field>
-            <Field label="수습 중 지급률">
+            <Field label={`${t.trial} 마지막 날`}><input type="date" value={f.probation_end || ''} onChange={set('probation_end')} className={inputCls} style={inputStyle} /></Field>
+            <Field label={`${t.trial} 중 ${t.trialRate}`}>
               <div className="flex items-center gap-1">
                 <input type="number" value={f.probation_rate} onChange={set('probation_rate')} className={inputCls + ' text-right'} style={inputStyle} />
                 <span className="font-body text-xs">%</span>
               </div>
             </Field>
-            <Field label="지급률 적용 범위" className="col-span-2">
-              <Chips options={[regular ? '기본급만' : '지원금만', '인센티브까지']} value={f.probation_scope === 'all' ? '인센티브까지' : (regular ? '기본급만' : '지원금만')}
+            <Field label={`${t.trialRate} 적용 범위`} className="col-span-2">
+              <Chips options={[`${t.base}만`, '인센티브까지']} value={f.probation_scope === 'all' ? '인센티브까지' : `${t.base}만`}
                 onChange={v => v && setF(x => ({ ...x, probation_scope: v === '인센티브까지' ? 'all' : 'base' }))} />
             </Field>
           </>
@@ -1026,7 +1031,8 @@ function EmployeeForm({ initial, onSave, onCancel }) {
 }
 
 function ResignForm({ emp, onDone, onCancel, user, settings }) {
-  const [f, setF] = useState({ resign_date: todayStr(), reason: '자진 퇴사', reason_detail: '', notes: '', unlink: false, checklist: {} });
+  const t = termsFor(emp);
+  const [f, setF] = useState({ resign_date: todayStr(), reason: t.endReasons[0], reason_detail: '', notes: '', unlink: false, checklist: {} });
   const [months, setMonths] = useState([]);
   const [sevAmount, setSevAmount] = useState(null);
   const regular = emp.employment_type === 'regular';
@@ -1040,9 +1046,9 @@ function ResignForm({ emp, onDone, onCancel, user, settings }) {
   const amount = sevAmount ?? sev?.amount ?? '';
 
   const save = async () => {
-    if (!f.resign_date) return toast('퇴사일을 입력해주세요');
-    if (emp.hire_date && f.resign_date < emp.hire_date) return toast('퇴사일이 입사일보다 빠릅니다');
-    if (!(await confirmDialog(`${emp.name}님을 ${f.resign_date} 자로 퇴사 처리합니다.`, { confirmText: '퇴사 처리' }))) return;
+    if (!f.resign_date) return toast(`${t.end}을 입력해주세요`);
+    if (emp.hire_date && f.resign_date < emp.hire_date) return toast(`${t.end}이 ${t.start}보다 빠릅니다`);
+    if (!(await confirmDialog(`${emp.name}님을 ${f.resign_date} 자로 ${t.leaveAction}합니다.`, { confirmText: t.leaveAction }))) return;
     const { error } = await supabase.from('payroll_resignations').insert({
       employee_id: emp.id, employee_name: emp.name, employment_type: emp.employment_type,
       hire_date: emp.hire_date, resign_date: f.resign_date, worked_days: emp.hire_date ? daysBetween(emp.hire_date, f.resign_date) : null,
@@ -1055,19 +1061,19 @@ function ResignForm({ emp, onDone, onCancel, user, settings }) {
     if (f.unlink) patch.user_id = null;
     const { error: e2 } = await supabase.from('payroll_employees').update(patch).eq('id', emp.id);
     if (e2) return toast('직원 상태 변경 실패: ' + e2.message);
-    toast('퇴사 처리했습니다');
+    toast(`${t.leaveAction}했습니다`);
     onDone();
   };
 
   return (
     <Card style={{ border: `1px solid ${COLORS.primary}` }}>
-      <p className="font-heading text-sm mb-3">{emp.name} 퇴사 처리</p>
+      <p className="font-heading text-sm mb-3">{emp.name} {t.leaveAction}</p>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="퇴사일 (마지막 근무일)"><input type="date" value={f.resign_date} onChange={e => setF(x => ({ ...x, resign_date: e.target.value }))} className={inputCls} style={inputStyle} /></Field>
-        <Field label="근속">
-          <p className="font-body text-sm py-2.5">{emp.hire_date ? `${daysBetween(emp.hire_date, f.resign_date || todayStr())}일 (입사 ${emp.hire_date})` : '입사일 미입력'}</p>
+        <Field label={regular ? '퇴사일 (마지막 근무일)' : t.end}><input type="date" value={f.resign_date} onChange={e => setF(x => ({ ...x, resign_date: e.target.value }))} className={inputCls} style={inputStyle} /></Field>
+        <Field label={regular ? '근속' : '계약 기간'}>
+          <p className="font-body text-sm py-2.5">{emp.hire_date ? `${daysBetween(emp.hire_date, f.resign_date || todayStr())}일 (${t.start} ${emp.hire_date})` : `${t.start} 미입력`}</p>
         </Field>
-        <Field label="사유" className="col-span-2"><Chips options={RESIGN_REASONS} value={f.reason} onChange={v => setF(x => ({ ...x, reason: v }))} /></Field>
+        <Field label="사유" className="col-span-2"><Chips options={t.endReasons} value={f.reason} onChange={v => setF(x => ({ ...x, reason: v }))} /></Field>
         <Field label="상세 사유" className="col-span-2"><input value={f.reason_detail} onChange={e => setF(x => ({ ...x, reason_detail: e.target.value }))} className={inputCls} style={inputStyle} /></Field>
       </div>
       {regular && sev && (
@@ -1083,15 +1089,15 @@ function ResignForm({ emp, onDone, onCancel, user, settings }) {
       )}
       <p className="font-heading text-xs mt-4 mb-2">처리할 일</p>
       {RESIGN_CHECKLIST.filter(c => regular || !['insurance_loss', 'severance_paid'].includes(c.key)).map(c => (
-        <Check2 key={c.key} checked={f.checklist[c.key]} onChange={v => setF(x => ({ ...x, checklist: { ...x.checklist, [c.key]: v } }))}>{c.label}</Check2>
+        <Check2 key={c.key} checked={f.checklist[c.key]} onChange={v => setF(x => ({ ...x, checklist: { ...x.checklist, [c.key]: v } }))}>{checklistLabel(c, regular)}</Check2>
       ))}
       {emp.user_id && (
-        <Check2 checked={f.unlink} onChange={v => setF(x => ({ ...x, unlink: v }))}>앱 계정 연결도 해제 (해제하면 지난 명세서도 볼 수 없습니다)</Check2>
+        <Check2 checked={f.unlink} onChange={v => setF(x => ({ ...x, unlink: v }))}>앱 계정 연결도 해제 (해제하면 지난 {t.slip}도 볼 수 없습니다)</Check2>
       )}
       <Field label="메모" className="mt-3"><textarea value={f.notes} onChange={e => setF(x => ({ ...x, notes: e.target.value }))} rows={2} className={inputCls} style={inputStyle} /></Field>
       <div className="flex justify-end gap-2 mt-4">
         <Btn tone="soft" onClick={onCancel}>취소</Btn>
-        <Btn tone="danger" onClick={save}>퇴사 처리</Btn>
+        <Btn tone="danger" onClick={save}>{t.leaveAction}</Btn>
       </div>
     </Card>
   );
@@ -1126,7 +1132,7 @@ function ResignationRecord({ r, onChanged }) {
         <span className="font-heading text-[11px] px-2 py-0.5 rounded-full" style={{ background: done === items.length ? COLORS.ink : COLORS.cardElev, color: done === items.length ? COLORS.white : COLORS.stone }}>{done}/{items.length}</span>
       </div>
       <div className="mt-2">
-        {items.map(c => <Check2 key={c.key} checked={r.checklist?.[c.key]} onChange={v => toggle(c.key, v)}>{c.label}</Check2>)}
+        {items.map(c => <Check2 key={c.key} checked={r.checklist?.[c.key]} onChange={v => toggle(c.key, v)}>{checklistLabel(c, regular)}</Check2>)}
       </div>
       <textarea value={notes} onChange={e => setNotes(e.target.value)} onBlur={() => notes !== (r.notes || '') && supabase.from('payroll_resignations').update({ notes }).eq('id', r.id)}
         rows={1} placeholder="메모" className={inputCls + ' mt-2 text-xs'} style={inputStyle} />
@@ -1180,7 +1186,7 @@ function StaffManager({ user, settings }) {
       status: 'active', resign_date: null, hire_date: rehireDate || null, probation_end: null, probation_rate: 100, updated_at: new Date().toISOString(),
     }).eq('id', emp.id);
     if (error) return toast('저장 실패: ' + error.message);
-    toast('재입사 처리했습니다. 수습이 있으면 정보 수정에서 정해주세요');
+    toast(`${termsFor(emp).rejoin} 처리했습니다. ${termsFor(emp).trial}이 있으면 정보 수정에서 정해주세요`);
     setMode(null);
     reload();
   };
@@ -1229,18 +1235,18 @@ function StaffManager({ user, settings }) {
               {e.employment_type === 'regular' && e.insured_wage ? ` / 보수월액 ${won(e.insured_wage)}` : ''}
             </p>
             <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.muted }}>
-              입사 {e.hire_date || '미입력'}{e.resign_date ? ` / 퇴사 ${e.resign_date}` : ''}{e.user_id ? ' / 앱 연결됨' : ' / 앱 미연결'}
+              {termsFor(e).start.replace('일', '')} {e.hire_date || '미입력'}{e.resign_date ? ` / ${termsFor(e).leave} ${e.resign_date}` : ''}{e.user_id ? ' / 앱 연결됨' : ' / 앱 미연결'}
               {` / 근무 ${(e.work_days?.length ? e.work_days : DEFAULT_WORK_DAYS).map(d => WEEK[d]).join('')}`}
             </p>
-            {inProbation(e) && <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.primary }}>수습 중 ({e.probation_end}까지, {e.probation_rate}%)</p>}
+            {inProbation(e) && <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.primary }}>{termsFor(e).trial} 중 ({e.probation_end}까지, {e.probation_rate}%)</p>}
             {memos[e.id] && <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.stone }}>메모: {memos[e.id]}</p>}
           </div>
           <div className="flex md:flex-col gap-1 shrink-0 w-full md:w-auto">
             <Btn small tone="soft" onClick={() => setMode({ type: 'edit', emp: e })}><Pencil size={12} /> 수정</Btn>
             <Btn small tone="soft" onClick={() => setMode({ type: 'cert', emp: e })}><FileText size={12} /> 증명서</Btn>
             {e.status === 'active'
-              ? <Btn small tone="danger" onClick={() => setMode({ type: 'resign', emp: e })}>퇴사 처리</Btn>
-              : <Btn small tone="soft" onClick={() => { setRehireDate(todayStr()); setMode({ type: 'rehire', emp: e }); }}>재입사</Btn>}
+              ? <Btn small tone="danger" onClick={() => setMode({ type: 'resign', emp: e })}>{termsFor(e).leaveAction}</Btn>
+              : <Btn small tone="soft" onClick={() => { setRehireDate(todayStr()); setMode({ type: 'rehire', emp: e }); }}>{termsFor(e).rejoin}</Btn>}
           </div>
         </div>
       </Card>
@@ -1249,8 +1255,8 @@ function StaffManager({ user, settings }) {
       {mode?.emp?.id === e.id && mode.type === 'resign' && <div className="mt-2"><ResignForm emp={e} user={user} settings={settings} onCancel={() => setMode(null)} onDone={() => { setMode(null); reload(); }} /></div>}
       {mode?.emp?.id === e.id && mode.type === 'rehire' && (
         <Card className="mt-2" style={{ border: `1px solid ${COLORS.primary}` }}>
-          <Field label="다시 입사하는 날"><input type="date" value={rehireDate} onChange={ev => setRehireDate(ev.target.value)} className={inputCls} style={inputStyle} /></Field>
-          <p className="font-body text-[11px] mt-2" style={{ color: COLORS.stone }}>지난 퇴사 기록은 그대로 남습니다.</p>
+          <Field label={e.employment_type === 'freelancer' ? '다시 계약하는 날' : '다시 입사하는 날'}><input type="date" value={rehireDate} onChange={ev => setRehireDate(ev.target.value)} className={inputCls} style={inputStyle} /></Field>
+          <p className="font-body text-[11px] mt-2" style={{ color: COLORS.stone }}>지난 {termsFor(e).leave} 기록은 그대로 남습니다.</p>
           <div className="flex justify-end gap-2 mt-3"><Btn small tone="soft" onClick={() => setMode(null)}>취소</Btn><Btn small tone="primary" onClick={() => rehire(e)}>재입사</Btn></div>
         </Card>
       )}
@@ -1265,21 +1271,21 @@ function StaffManager({ user, settings }) {
           <Btn small tone="primary" onClick={autoLink}><Link2 size={13} /> 자동 연결</Btn>
         </div>
       )}
-      <SectionTitle right={!mode && <Btn small tone="primary" onClick={() => setMode({ type: 'new' })}><Plus size={13} /> 직원 추가</Btn>}>재직 중 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{active.length}명</span></SectionTitle>
+      <SectionTitle right={!mode && <Btn small tone="primary" onClick={() => setMode({ type: 'new' })}><Plus size={13} /> 추가</Btn>}>함께하는 중 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{active.length}명</span></SectionTitle>
       {mode?.type === 'new' && <div className="mb-3"><EmployeeForm onSave={save} onCancel={() => setMode(null)} /></div>}
       <div className="grid md:grid-cols-2 gap-2">{active.map(row)}</div>
-      {!active.length && <p className="font-body text-sm py-6 text-center" style={{ color: COLORS.muted }}>재직 중인 직원이 없습니다</p>}
+      {!active.length && <p className="font-body text-sm py-6 text-center" style={{ color: COLORS.muted }}>함께하는 사람이 없습니다</p>}
 
       {resigned.length > 0 && (
         <>
-          <SectionTitle>퇴사한 직원 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{resigned.length}명</span></SectionTitle>
+          <SectionTitle>퇴사, 계약 종료 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{resigned.length}명</span></SectionTitle>
           <div className="grid md:grid-cols-2 gap-2">{resigned.map(row)}</div>
         </>
       )}
 
       {resigns.length > 0 && (
         <>
-          <SectionTitle>퇴사 처리 기록 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{resigns.length}건</span></SectionTitle>
+          <SectionTitle>퇴사, 계약 종료 기록 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{resigns.length}건</span></SectionTitle>
           <div className="grid md:grid-cols-2 gap-2">{resigns.map(r => <ResignationRecord key={r.id} r={r} onChanged={reload} />)}</div>
         </>
       )}
@@ -1499,7 +1505,7 @@ function SettingsEditor({ user, settings, onSaved }) {
       </Card>
       <Card>
         <p className="font-heading text-sm mb-2">운영 기준</p>
-        <Check2 checked={s.policy.prorate_freelancer !== false} onChange={v => setPolicy('prorate_freelancer', v)}>프리랜서 지원금도 입사, 퇴사한 달은 일할 계산</Check2>
+        <Check2 checked={s.policy.prorate_freelancer !== false} onChange={v => setPolicy('prorate_freelancer', v)}>프리랜서 기본 수수료도 계약 시작, 종료한 달은 일할 계산</Check2>
         <Check2 checked={!!s.policy.annual_leave} onChange={v => setPolicy('annual_leave', v)}>연차 현황 보여주기 (직원 화면 포함. 5인 미만 사업장은 법적 의무가 아닙니다)</Check2>
         <div className="grid grid-cols-2 gap-2 mt-2">
           <Field label="추가근무 수당 배율"><Chips options={['1배', '1.5배']} value={Number(s.policy.overtime_rate) === 1.5 ? '1.5배' : '1배'} onChange={v => v && setPolicy('overtime_rate', v === '1.5배' ? 1.5 : 1)} /></Field>

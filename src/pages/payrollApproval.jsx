@@ -52,7 +52,7 @@ function toDoc(item, requester, approver, settings) {
       ...(k?.trip ? [['출장 기간', period(a.needed_date, a.end_date)], ['출장지', a.place || '']] : [[a.kind === 'expense' ? '쓴 날' : '필요한 날', a.needed_date || '']]),
       ...(a.amount ? [[k?.trip ? '예상 비용' : '금액', won(a.amount)]] : []),
       ['내용', a.body || ''],
-      ...(a.extra_id ? [['처리', '급여 업무비로 넣음']] : []),
+      ...(a.extra_id ? [['처리', '업무비로 정산에 넣음']] : []),
     ],
     attachment: a.attachment_path,
     requester, requestedAt: a.created_at, requestSignature: a.request_signature,

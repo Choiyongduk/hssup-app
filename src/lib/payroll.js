@@ -21,6 +21,8 @@ export const PAY_METHODS = ['이체', '카드', '현금'];
 export const COST_CATEGORIES = ['재료비', '임대료', '광고비', '공과금', '세무, 노무 수수료', '소모품', '기타'];
 export const REVENUE_CATEGORIES = ['교육', '재료', '정부지원금', '기타'];
 export const RESIGN_REASONS = ['자진 퇴사', '계약 만료', '권고사직', '해고', '기타'];
+// 프리랜서 계약 종료 사유 (근로자식 표현인 퇴사, 권고사직, 해고를 쓰지 않는다)
+export const CONTRACT_END_REASONS = ['계약 만료', '합의 종료', '계약 해지', '기타'];
 export const RESIGN_CHECKLIST = [
   { key: 'final_pay', label: '마지막 달 급여 정산' },
   { key: 'insurance_loss', label: '4대보험 자격상실 신고 (정규직, 퇴사 다음 달 15일까지)' },
@@ -102,6 +104,23 @@ export const STATUS_LABEL = {
 export const monthStatus = (row) => (row?.status === 'confirmed' && row?.paid_at ? 'paid' : row?.status || 'draft');
 
 export const TYPE_LABEL = { freelancer: '프리랜서', regular: '정규직' };
+
+// ── 용어 ──────────────────────────────────────────────
+//   프리랜서는 근로자가 아니다. 급여, 입사, 퇴사, 수습, 재직 같은 근로자식 표현이 기록으로 남으면
+//   나중에 근로자성 다툼(퇴직금, 4대보험)에서 불리할 수 있어서, 프리랜서 화면과 문서는 정산, 계약 용어를 쓴다.
+const FREELANCER_TERMS = {
+  pay: '정산', slip: '정산 내역서', expected: '예상 정산', net: '정산 금액', period: '정산 기간',
+  start: '계약 시작일', end: '계약 종료일', leave: '계약 종료', leaveAction: '계약 종료', rejoin: '재계약',
+  trial: '시범 기간', trialRate: '정산율', base: '기본 수수료', worked: '계약', member: '프리랜서',
+  endReasons: CONTRACT_END_REASONS,
+};
+const EMPLOYEE_TERMS = {
+  pay: '급여', slip: '임금명세서', expected: '예상 급여', net: '실수령액', period: '급여 기간',
+  start: '입사일', end: '퇴사일', leave: '퇴사', leaveAction: '퇴사 처리', rejoin: '재입사',
+  trial: '수습', trialRate: '지급률', base: '기본급', worked: '재직', member: '직원',
+  endReasons: RESIGN_REASONS,
+};
+export const termsFor = (emp) => (emp?.employment_type === 'freelancer' ? FREELANCER_TERMS : EMPLOYEE_TERMS);
 export const employeeNo = (emp) => (emp?.id ? `HS-${String(emp.id).padStart(4, '0')}` : '');
 
 export const won = (n) => '₩' + Math.round(n || 0).toLocaleString('ko-KR');
@@ -185,12 +204,12 @@ function payFactors(emp, month, prorate = true) {
 }
 
 // 명세서에 적는 계산 방법 (임금명세서 기재 사항)
-function baseCalcText(full, f) {
+function baseCalcText(full, f, trial = '수습') {
   if (!full || (f.worked === f.total && !f.probation)) return '';
   const normal = f.worked - f.probation;
-  if (f.probation === f.total) return `${nf(full)} × 수습 ${pct(f.rate)}`;
-  if (f.probation && normal) return `${nf(full)} × (수습 ${f.probation}일 × ${pct(f.rate)} + ${normal}일) / ${f.total}일`;
-  if (f.probation) return `${nf(full)} × 수습 ${f.probation}일 × ${pct(f.rate)} / ${f.total}일`;
+  if (f.probation === f.total) return `${nf(full)} × ${trial} ${pct(f.rate)}`;
+  if (f.probation && normal) return `${nf(full)} × (${trial} ${f.probation}일 × ${pct(f.rate)} + ${normal}일) / ${f.total}일`;
+  if (f.probation) return `${nf(full)} × ${trial} ${f.probation}일 × ${pct(f.rate)} / ${f.total}일`;
   return `${nf(full)} × ${f.worked}일 / ${f.total}일`;
 }
 
@@ -348,11 +367,12 @@ export function calcPay({ employee, month, entries = [], extras = [], settings =
   const sales = sumBy(entries, 'sales'), product = sumBy(entries, 'product'), discount = sumBy(entries, 'discount');
   const incBase = sales - discount;
   const inc = incentiveInfo(incBase, emp, settings);
-  const incCalc = (rateLabel) => `(매출 ${nf(sales)}${discount ? ` - 할인 ${nf(discount)}` : ''}) × ${rateLabel}${f.incFactor < 1 ? ` × 수습 반영 ${pct(f.incFactor)}` : ''}`;
+  const t = termsFor(emp);
+  const incCalc = (rateLabel) => `(매출 ${nf(sales)}${discount ? ` - 할인 ${nf(discount)}` : ''}) × ${rateLabel}${f.incFactor < 1 ? ` × ${t.trial} 반영 ${pct(f.incFactor)}` : ''}`;
   const lines = [];
-  const notes = [`급여 기간 ${periodLabel(month)}`];
-  if (f.worked < f.total) notes.push(`급여 기간 중 재직 ${f.worked}일 / ${f.total}일 (일할 계산)`);
-  if (f.probation > 0) notes.push(`수습 ${f.probation}일, 지급률 ${Math.round(f.rate * 100)}%${emp.probation_scope === 'all' ? ' (인센티브 포함)' : ''}`);
+  const notes = [`${t.period} ${periodLabel(month)}`];
+  if (f.worked < f.total) notes.push(`${t.period} 중 ${t.worked} ${f.worked}일 / ${f.total}일 (일할 계산)`);
+  if (f.probation > 0) notes.push(`${t.trial} ${f.probation}일, ${t.trialRate} ${Math.round(f.rate * 100)}%${emp.probation_scope === 'all' ? ' (인센티브 포함)' : ''}`);
   const common = { version: CALC_VERSION, month, period, payDay: period.payDay, sales, product, discount, incBase, basePay, bonus, expense, deduction, factors: f };
 
   if (regular) {
@@ -429,7 +449,7 @@ export function calcPay({ employee, month, entries = [], extras = [], settings =
   const tax = incomeTax + localTax;
   const net = taxable - tax + expense + bonus - deduction;
 
-  lines.push({ kind: 'pay', label: '지원금', amount: basePay, calc: baseCalcText(fullBase, f) });
+  lines.push({ kind: 'pay', label: t.base, amount: basePay, calc: baseCalcText(fullBase, f, t.trial) });
   lines.push({ kind: 'pay', label: `시술 인센티브 (${inc.label})`, amount: incentive, calc: incentive ? incCalc(inc.label) : '' });
   if (productBonus) lines.push({ kind: 'pay', label: `점판 수당 (${productRate}%)`, amount: productBonus, calc: `${nf(product)} × ${productRate}%` });
   lines.push({ kind: 'deduct', label: `사업소득세 (${Math.round(incomeRate * 100) / 100}%)`, amount: incomeTax, calc: `${nf(taxable)} × ${Math.round(incomeRate * 100) / 100}%` });

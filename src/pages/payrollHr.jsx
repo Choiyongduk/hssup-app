@@ -281,7 +281,7 @@ export function DocumentsAdmin({ user }) {
         {[{ id: 'company', name: '회사 서류' }, ...emps].map(e => (
           <button key={e.id} onClick={() => setTarget(String(e.id))} className="px-3 py-1.5 rounded-full font-heading text-xs whitespace-nowrap"
             style={{ background: target === String(e.id) ? COLORS.ink : COLORS.cardElev, color: target === String(e.id) ? COLORS.white : COLORS.stone }}>
-            {e.name}{e.status === 'resigned' ? ' (퇴사)' : ''}
+            {e.name}{e.status === 'resigned' ? (e.employment_type === 'freelancer' ? ' (계약 종료)' : ' (퇴사)') : ''}
           </button>
         ))}
       </div>
@@ -337,14 +337,15 @@ export function CertificateMenu({ emp, company, onClose }) {
   }, [emp.id]);
   const years = [...new Set(months.map(m => m.month.slice(0, 4)))].sort().reverse();
   const noCompany = !company?.name || !company?.owner;
+  const freelancer = emp.employment_type === 'freelancer';
   return (
     <Card style={{ border: `1px solid ${COLORS.primary}` }}>
-      <p className="font-heading text-sm">{emp.name} 증명서</p>
+      <p className="font-heading text-sm">{emp.name} {freelancer ? '확인서' : '증명서'}</p>
       {noCompany && <p className="font-body text-[11px] mt-1" style={{ color: '#D35400' }}>설정의 회사 정보(상호, 대표자)를 먼저 넣어주세요. 증명서 아래쪽에 들어갑니다.</p>}
       <Field label="용도" className="mt-2"><input value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="예) 은행 제출용" className={inputCls} style={inputStyle} /></Field>
       <div className="flex flex-wrap gap-2 mt-3">
-        {emp.status === 'active' && <Btn small tone="ink" onClick={() => printCertificate('employment', emp, company, purpose)}><FileText size={12} /> 재직증명서</Btn>}
-        <Btn small tone="ink" onClick={() => printCertificate('career', emp, company, purpose)}><FileText size={12} /> 경력증명서</Btn>
+        {emp.status === 'active' && <Btn small tone="ink" onClick={() => printCertificate('employment', emp, company, purpose)}><FileText size={12} /> {freelancer ? '용역 계약 확인서' : '재직증명서'}</Btn>}
+        <Btn small tone="ink" onClick={() => printCertificate('career', emp, company, purpose)}><FileText size={12} /> {freelancer ? '용역 수행 확인서' : '경력증명서'}</Btn>
         {years.map(y => <Btn key={y} small tone="soft" onClick={() => printAnnualStatement(emp, y, months, company)}>{y}년 지급 내역</Btn>)}
         <Btn small tone="soft" onClick={onClose}>닫기</Btn>
       </div>
