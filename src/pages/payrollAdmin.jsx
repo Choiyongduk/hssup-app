@@ -30,7 +30,7 @@ import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Se
 const TABS = [
   { id: 'overview', label: '이번 달 현황', short: '현황' },
   { id: 'pnl', label: '손익표', short: '손익' },
-  { id: 'staff', label: '인력 관리', short: '인력' },
+  { id: 'staff', label: '직원 관리', short: '직원' },
   { id: 'leave', label: '결재, 근무', short: '결재' },
   { id: 'docs', label: '서류함', short: '서류' },
   { id: 'audit', label: '수정 기록', short: '기록' },
@@ -845,7 +845,7 @@ function ProfitLoss({ month, setMonth, settings }) {
 }
 
 // =============================================================
-// 인력 관리 (정규직: 입사, 수습, 4대보험, 퇴사 / 프리랜서: 계약 시작, 시범 기간, 계약 종료 / 증명서)
+// 직원 관리 (정규직: 입사, 수습, 4대보험, 퇴사 / 프리랜서: 계약 시작, 시범 기간, 계약 종료 / 증명서)
 // 프리랜서 계약 종료 체크리스트 문구 (근로자식 표현을 남기지 않는다)
 const FREELANCER_CHECKLIST = { final_pay: '마지막 달 정산', documents: '용역 수행 확인서, 원천징수영수증 등 서류 전달', account_unlinked: '앱 계정 연결 해제' };
 const checklistLabel = (c, regular) => (regular ? c.label : FREELANCER_CHECKLIST[c.key] || c.label);
@@ -1271,21 +1271,21 @@ function StaffManager({ user, settings }) {
           <Btn small tone="primary" onClick={autoLink}><Link2 size={13} /> 자동 연결</Btn>
         </div>
       )}
-      <SectionTitle right={!mode && <Btn small tone="primary" onClick={() => setMode({ type: 'new' })}><Plus size={13} /> 추가</Btn>}>함께하는 중 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{active.length}명</span></SectionTitle>
+      <SectionTitle right={!mode && <Btn small tone="primary" onClick={() => setMode({ type: 'new' })}><Plus size={13} /> 직원 추가</Btn>}>재직 중 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{active.length}명</span></SectionTitle>
       {mode?.type === 'new' && <div className="mb-3"><EmployeeForm onSave={save} onCancel={() => setMode(null)} /></div>}
       <div className="grid md:grid-cols-2 gap-2">{active.map(row)}</div>
-      {!active.length && <p className="font-body text-sm py-6 text-center" style={{ color: COLORS.muted }}>함께하는 사람이 없습니다</p>}
+      {!active.length && <p className="font-body text-sm py-6 text-center" style={{ color: COLORS.muted }}>재직 중인 직원이 없습니다</p>}
 
       {resigned.length > 0 && (
         <>
-          <SectionTitle>퇴사, 계약 종료 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{resigned.length}명</span></SectionTitle>
+          <SectionTitle>퇴사한 직원 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{resigned.length}명</span></SectionTitle>
           <div className="grid md:grid-cols-2 gap-2">{resigned.map(row)}</div>
         </>
       )}
 
       {resigns.length > 0 && (
         <>
-          <SectionTitle>퇴사, 계약 종료 기록 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{resigns.length}건</span></SectionTitle>
+          <SectionTitle>퇴사 기록 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{resigns.length}건</span></SectionTitle>
           <div className="grid md:grid-cols-2 gap-2">{resigns.map(r => <ResignationRecord key={r.id} r={r} onChanged={reload} />)}</div>
         </>
       )}

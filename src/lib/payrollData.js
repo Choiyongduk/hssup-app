@@ -21,6 +21,9 @@ export async function fetchAll(build) {
   }
 }
 
+// 회사 정보 기본값 (설정에서 비워져 있으면 이 값을 쓴다)
+const DEFAULT_COMPANY = { name: '히썹 아카데미', owner: '박민희', biz_no: '876-03-02463', phone: '010-7643-4551', address: '대전광역시 서구 둔산남로9번길 45, 401호' };
+
 export const normalizeSettings = (d) => ({
   tiers: d?.tiers?.length ? d.tiers.map(t => ({ threshold: Number(t.threshold) || 0, rate: Number(t.rate) || 0 })) : DEFAULT_TIERS,
   product_rate: Number(d?.product_rate ?? 20),
@@ -29,7 +32,7 @@ export const normalizeSettings = (d) => ({
   routes: d?.routes?.length ? d.routes : DEFAULT_ROUTES,
   insurance: { ...DEFAULT_INSURANCE, ...(d?.insurance || {}) },
   savedInsurance: d?.insurance || {},
-  company: d?.company || {},
+  company: { ...DEFAULT_COMPANY, ...Object.fromEntries(Object.entries(d?.company || {}).filter(([, v]) => v)) },
   policy: { prorate_freelancer: true, annual_leave: false, overtime_rate: 1, customer_years: 3, ...(d?.policy || {}) },
 });
 
