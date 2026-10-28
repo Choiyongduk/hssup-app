@@ -16,6 +16,7 @@ import { ApprovalPanel } from './payrollApproval';
 import { Plus, Send, Printer, AlertCircle, FileText } from 'lucide-react';
 
 const AdminPayroll = lazy(() => import('./payrollAdmin').then(m => ({ default: m.AdminPayroll })));
+const InventoryPanel = lazy(() => import('./payrollInventory').then(m => ({ default: m.InventoryPanel })));
 
 // =============================================================
 // 💰 PayrollPage — /salary
@@ -36,7 +37,7 @@ function MyPayroll({ user }) {
   const [history, setHistory] = useState([]);
   const [editing, setEditing] = useState(null);   // null 닫힘 / {} 새로 / entry 고치기
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState('pay');   // pay 급여 / approval 결재 / docs 서류 / record 내 기록
+  const [tab, setTab] = useState('pay');   // pay 급여 / approval 결재 / docs 서류 / record 내 기록 / stock 재고
   const [showAll, setShowAll] = useState(false);
   const [prevCount, setPrevCount] = useState(0);   // 지난 급여 달 시술 건수 (미제출 안내용)
 
@@ -172,8 +173,8 @@ function MyPayroll({ user }) {
           {tab === 'pay' && <MonthNav month={month} onChange={setMonth} />}
         </div>
         {/* 시술 내역이 길어져도 결재, 서류를 바로 열 수 있게 탭으로 나눈다 */}
-        <div className="grid grid-cols-4 gap-1 mt-3 p-1 rounded-xl" style={{ background: COLORS.cardElev }}>
-          {[['pay', t.pay], ['approval', '결재'], ['docs', '서류'], ['record', '내 기록']].map(([id, label]) => (
+        <div className={`grid ${employee.status === 'active' ? 'grid-cols-5' : 'grid-cols-4'} gap-1 mt-3 p-1 rounded-xl`} style={{ background: COLORS.cardElev }}>
+          {[['pay', t.pay], ['approval', '결재'], ['docs', '서류'], ['record', '내 기록'], ...(employee.status === 'active' ? [['stock', '재고']] : [])].map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)} className="py-2 rounded-lg font-heading text-xs"
               style={{ background: tab === id ? COLORS.card : 'transparent', color: tab === id ? COLORS.ink : COLORS.stone }}>{label}</button>
           ))}
@@ -181,6 +182,7 @@ function MyPayroll({ user }) {
 
         {tab === 'approval' && <ApprovalPanel employee={employee} user={user} settings={settings} />}
         {tab === 'docs' && <MyDocuments employee={employee} user={user} />}
+        {tab === 'stock' && <div className="mt-4"><Suspense fallback={<Loading />}><InventoryPanel /></Suspense></div>}
         {tab === 'record' && <MyRecord employee={employee} history={history} current={data && !final && month === currentPayMonth() ? { month, result } : null} settings={settings} onOpen={(m) => { setMonth(m); setTab('pay'); }} />}
 
         {tab === 'pay' && (!data ? <Loading /> : (

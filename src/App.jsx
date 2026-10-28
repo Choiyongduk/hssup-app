@@ -47,7 +47,7 @@ import {
   Palette, BarChart3, Trash2, ChevronLeft, ShoppingCart,
   Shield, UserCheck, UserPlus, CreditCard, AlertCircle, Camera, Image as ImageIcon,
   ArrowRight, ArrowUpRight, Loader2,
-  User, LogOut, Menu, X, Search, FileText, Package, Truck, Calendar, ChevronDown, Settings, Biohazard, Wallet
+  User, LogOut, Menu, X, Search, FileText, Package, Truck, Calendar, ChevronDown, Settings, Biohazard, Wallet, Boxes
 } from 'lucide-react';
 import { AVATAR_COLORS, getInitial, COLORS } from './lib/colors';
 import { LEGAL_TERMS, LEGAL_PRIVACY, LEGAL_REFUND } from './lib/legal';
@@ -73,6 +73,7 @@ import { MedicalWastePage, AdminWasteShops } from './pages/medicalWaste';
 //    (학생 사용자는 admin 코드를 다운로드하지 않음 → 초기 로딩 가벼워짐)
 // 💰 급여 (원장님 + 급여 직원만 쓰는 화면이라 따로 나눠 받는다)
 const PayrollPage = lazy(() => import('./pages/payroll').then(m => ({ default: m.PayrollPage })));
+const InventoryPage = lazy(() => import('./pages/payrollInventory').then(m => ({ default: m.InventoryPage })));
 // salary.hssup.co.kr 로 들어오면 로그인 후 바로 급여 화면을 연다 (옛 급여 사이트 주소를 그대로 쓰기 위해)
 const IS_SALARY_HOST = typeof window !== 'undefined' && window.location.hostname.startsWith('salary.');
 const lazyAdmin = (name) => lazy(() => import('./pages/admin').then(m => ({ default: m[name] })));
@@ -642,7 +643,7 @@ export default function HSSUPApp() {
       'greetings', 'reviews', 'improvements', 'my-activity', 'my-orders', 'my-profile-edit',
       'cart', 'cart-checkout', 'practice-booking', 'practice-admin', 'my-bookings',
       'payment', 'product-detail',
-      'admin-approvals', 'admin-orders', 'admin-shipments', 'admin-students', 'admin-qna',
+      'admin-approvals', 'admin-orders', 'admin-shipments', 'admin-inventory', 'admin-students', 'admin-qna',
       'admin-notice', 'admin-cases', 'admin-lectures', 'admin-products',
       'admin-library', 'admin-courses', 'admin-improvements', 'admin-trends', 'admin-ai',
       'trends', 'tips', 'admin-tips', 'medical-waste', 'admin-waste', 'salary'
@@ -757,6 +758,7 @@ export default function HSSUPApp() {
       { id: 'admin-approvals', label: '가입 승인', icon: UserCheck },
       ...(canViewRevenue ? [{ id: 'admin-orders', label: '결제 내역', icon: ShoppingBag }] : []),
       { id: 'admin-shipments', label: '주문 관리', icon: Package },
+      { id: 'admin-inventory', label: '재고 관리', icon: Boxes },
       { id: 'admin-students', label: '수강생', icon: UserCheck },
       ...(canViewRevenue ? [{ id: 'admin-ai', label: 'AI 오피스', icon: BarChart3 }] : []),
       ...(canViewRevenue ? payrollItem : []),
@@ -2063,6 +2065,7 @@ function PageContent({ currentPage, setCurrentPage, selectedNotice, setSelectedN
       return <AdminOrders user={user} />;
     }
     if (currentPage === 'admin-shipments') return <AdminOrdersPage user={user} setCurrentPage={setCurrentPage} />;
+    if (currentPage === 'admin-inventory') return <InventoryPage />;
     if (currentPage === 'practice-admin') return <PracticeAdminPage user={user} setCurrentPage={setCurrentPage} />;
     if (currentPage === 'admin-students') return <AdminStudents setCurrentPage={setCurrentPage} setSelectedStudent={setSelectedStudent} />;
     if (currentPage === 'admin-student-detail') return <AdminStudentDetail student={selectedStudent} setCurrentPage={setCurrentPage} canViewRevenue={canViewRevenue} />;

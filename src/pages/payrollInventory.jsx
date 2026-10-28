@@ -3,59 +3,102 @@ import { supabase } from '../lib/supabase';
 import { COLORS } from '../lib/colors';
 import { toast } from '../lib/toast';
 import { confirmDialog } from '../lib/dialog';
-import { won, monthLabel, payPeriod, periodLabel, todayStr } from '../lib/payroll';
+import { PageIntro } from '../components/common';
+import { won, monthLabel, payPeriod, periodLabel, todayStr, thisMonth } from '../lib/payroll';
 import { fetchAll } from '../lib/payrollData';
 import { Card, SectionTitle, MonthNav, Btn, Chips, Field, MoneyInput, Loading, inputCls, inputStyle } from '../components/payrollUi';
 import { Plus, ChevronLeft, Search, Download, AlertTriangle } from 'lucide-react';
-import { KINDS, INVENTORY_CATEGORIES, UNITS, MOVE_LABEL, ACTIONS, kindLabel, qtyText, isLow, noCost, summarizeCost } from '../lib/inventory';
+import { KINDS, INVENTORY_CATEGORIES, UNITS, MOVE_LABEL, ACTIONS, COST_ONLY_ACTIONS, kindLabel, qtyText, isLow, noCost, summarizeCost, loadInventoryAccess } from '../lib/inventory';
 
 // =============================================================
-// 📦 재고, 원가 (원장님 전용) — 상수와 계산은 lib/inventory.js
+// 📦 재고, 원가 — 상수와 계산은 lib/inventory.js
+//   재고 담당(원장님, 운영진, 재직 직원): 수량만 기록, 원가는 안 보임
+//   원가 담당(원장님 + inventory_managers): 품목 관리, 원가, 마진
 // =============================================================
-export function InventoryAdmin({ month, setMonth }) {
+
+// 운영진 메뉴의 "재고 관리" 화면
+export function InventoryPage() {
+  return (
+    <>
+      <PageIntro ko="재고 관리" en="Inventory" />
+      <div className="px-5 pb-10" style={{ wordBreak: 'keep-all' }}><InventoryPanel /></div>
+    </>
+  );
+}
+
+export function InventoryPanel({ month: monthProp, setMonth: setMonthProp }) {
+  const [ownMonth, setOwnMonth] = useState(thisMonth());
+  const month = monthProp || ownMonth, setMonth = setMonthProp || setOwnMonth;
+  const [access, setAccess] = useState(null);
+  const [view, setView] = useState('stock');   // stock 재고 / cost 원가, 마진
+
+  useEffect(() => { loadInventoryAccess().then(setAccess); }, []);
+
+  if (!access) return <Loading />;
+  if (access.missing) {
+    return (
+      <Card>
+        <p className="font-heading text-sm">재고 관리를 쓰려면 데이터베이스 준비가 필요합니다</p>
+        <p className="font-body text-xs mt-1" style={{ color: COLORS.stone }}>Supabase SQL Editor 에서 db/2026-10-28_inventory.sql 과 db/2026-10-28_inventory_v2_access.sql 을 차례로 실행해 주세요.</p>
+      </Card>
+    );
+  }
+  if (!access.stock) {
+    return <Card><p className="font-body text-xs text-center py-4" style={{ color: COLORS.muted }}>재고 관리 권한이 없는 계정입니다</p></Card>;
+  }
+
+  return (
+    <>
+      {access.cost && (
+        <div className="grid grid-cols-2 gap-1 mb-3 p-1 rounded-xl" style={{ background: COLORS.cardElev }}>
+          {[['stock', '재고'], ['cost', '원가, 마진']].map(([id, label]) => (
+            <button key={id} onClick={() => setView(id)} className="py-2 rounded-lg font-heading text-xs"
+              style={{ background: view === id ? COLORS.card : 'transparent', color: view === id ? COLORS.ink : COLORS.stone }}>{label}</button>
+          ))}
+        </div>
+      )}
+      {view === 'cost' && access.cost
+        ? <CostView month={month} setMonth={setMonth} />
+        : <StockView canCost={access.cost} />}
+    </>
+  );
+}
+
+// 품목 목록은 권한에 맞춰 함수로 읽는다 (원가 담당이 아니면 원가가 빈 값으로 온다)
+function useItems() {
   const [items, setItems] = useState(null);
+  const reload = useCallback(async () => {
+    const { data, error } = await supabase.rpc('inventory_list_items');
+    if (error) toast('불러오기 실패: ' + error.message);
+    setItems(data || []);
+  }, []);
+  useEffect(() => { reload(); }, [reload]);
+  return [items, reload];
+}
+
+function StockView({ canCost }) {
+  const [items, reload] = useItems();
   const [products, setProducts] = useState([]);
   const [kind, setKind] = useState('sale');
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [adding, setAdding] = useState(false);
-  const [missing, setMissing] = useState(false);
 
-  const reload = useCallback(async () => {
-    const [it, pr] = await Promise.all([
-      supabase.from('inventory_items').select('*').order('name'),
-      supabase.from('products').select('id,name,category,stock,price').order('name'),
-    ]);
-    if (it.error) {
-      // 42P01 = 표 없음 (SQL 실행 전)
-      if (it.error.code === '42P01' || /inventory_items/.test(it.error.message)) setMissing(true);
-      else toast('불러오기 실패: ' + it.error.message);
-      setItems([]);
-      return;
-    }
-    setItems(it.data || []);
-    setProducts(pr.data || []);
-  }, []);
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    supabase.from('products').select('id,name,category,stock,price').order('name').then(({ data }) => setProducts(data || []));
+  }, [items]);
 
   if (!items) return <Loading />;
-  if (missing) {
-    return (
-      <Card>
-        <p className="font-heading text-sm">재고 관리를 쓰려면 데이터베이스 준비가 필요합니다</p>
-        <p className="font-body text-xs mt-1" style={{ color: COLORS.stone }}>Supabase SQL Editor 에서 db/2026-10-28_inventory.sql 을 실행해 주세요.</p>
-      </Card>
-    );
-  }
 
   const selected = items.find(i => i.id === selectedId);
-  if (selected) return <ItemDetail item={selected} products={products} items={items} onBack={() => setSelectedId(null)} onChanged={reload} />;
+  if (selected) return <ItemDetail item={selected} canCost={canCost} products={products} items={items} onBack={() => setSelectedId(null)} onChanged={reload} />;
   if (adding) return <ItemForm kind={kind} products={products} items={items} onDone={(id) => { setAdding(false); reload(); if (id) setSelectedId(id); }} />;
 
   const active = items.filter(i => i.active);
   const value = (k) => active.filter(i => i.kind === k).reduce((s, i) => s + Number(i.stock_qty) * Number(i.avg_cost), 0);
   const lows = active.filter(isLow);
+  const pending = items.reduce((s, i) => s + (i.pending_count || 0), 0);
   const unlinkedProducts = products.filter(p => !items.some(i => i.product_id === p.id));
   const shown = items
     .filter(i => i.kind === kind && (!cat || i.category === cat))
@@ -79,8 +122,14 @@ export function InventoryAdmin({ month, setMonth }) {
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
-        <Card><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>판매 상품 재고 금액</p><p className="font-display text-base mt-1">{won(value('sale'))}</p></Card>
-        <Card><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>소모품 재고 금액</p><p className="font-display text-base mt-1">{won(value('supply'))}</p></Card>
+        {canCost ? (
+          <>
+            <Card><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>판매 상품 재고 금액</p><p className="font-display text-base mt-1">{won(value('sale'))}</p></Card>
+            <Card><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>소모품 재고 금액</p><p className="font-display text-base mt-1">{won(value('supply'))}</p></Card>
+          </>
+        ) : KINDS.map(k => (
+          <Card key={k.id}><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>{k.label}</p><p className="font-display text-base mt-1">{active.filter(i => i.kind === k.id).length}개 품목</p></Card>
+        ))}
         <Card style={lows.length ? { borderColor: COLORS.primary } : {}}>
           <p className="font-body text-[10px]" style={{ color: COLORS.muted }}>부족한 품목</p>
           <p className="font-display text-base mt-1" style={{ color: lows.length ? COLORS.primary : COLORS.ink }}>{lows.length}개</p>
@@ -90,6 +139,11 @@ export function InventoryAdmin({ month, setMonth }) {
         <Card className="mt-2" style={{ background: COLORS.peach, border: 'none' }}>
           <p className="font-heading text-xs flex items-center gap-1" style={{ color: COLORS.deep }}><AlertTriangle size={13} /> 주문이 필요한 품목</p>
           <p className="font-body text-xs mt-1" style={{ color: COLORS.ink }}>{lows.map(i => `${i.name} (${qtyText(i.stock_qty, i.unit)} 남음)`).join(', ')}</p>
+        </Card>
+      )}
+      {canCost && pending > 0 && (
+        <Card className="mt-2" style={{ background: '#FDECEC', border: 'none' }}>
+          <p className="font-body text-xs" style={{ color: '#C0392B' }}>산 값 없이 들어온 입고가 {pending}건 있습니다. 원가, 마진 탭에서 산 값을 넣어 주세요.</p>
         </Card>
       )}
 
@@ -109,16 +163,17 @@ export function InventoryAdmin({ month, setMonth }) {
           <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: COLORS.muted }} />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="품목 이름 검색" className={inputCls + ' pl-8'} style={inputStyle} />
         </div>
-        <Btn small tone="ink" onClick={() => setAdding(true)}><Plus size={13} /> 품목 추가</Btn>
+        {canCost && <Btn small tone="ink" onClick={() => setAdding(true)}><Plus size={13} /> 품목 추가</Btn>}
       </div>
-      {kind === 'sale' && unlinkedProducts.length > 0 && (
+      {canCost && kind === 'sale' && unlinkedProducts.length > 0 && (
         <Btn small tone="soft" className="w-full mt-2" onClick={importProducts}><Download size={13} /> 재료샵 상품 {unlinkedProducts.length}개 불러오기</Btn>
       )}
 
       <div className="mt-3 space-y-2">
         {shown.length === 0 ? (
           <Card><p className="font-body text-xs text-center py-4" style={{ color: COLORS.muted }}>
-            {kind === 'sale' ? '판매 상품이 없습니다. 재료샵 상품을 불러오거나 품목을 추가해 주세요.' : '소모품이 없습니다. 품목 추가로 넣어 주세요.'}
+            {!canCost ? '아직 등록된 품목이 없습니다. 품목은 원가 담당이 추가합니다.'
+              : kind === 'sale' ? '판매 상품이 없습니다. 재료샵 상품을 불러오거나 품목을 추가해 주세요.' : '소모품이 없습니다. 품목 추가로 넣어 주세요.'}
           </p></Card>
         ) : shown.map(i => (
           <button key={i.id} onClick={() => setSelectedId(i.id)} className="w-full text-left rounded-2xl p-3 flex items-center gap-3"
@@ -129,24 +184,23 @@ export function InventoryAdmin({ month, setMonth }) {
                 <span>{i.category}</span>
                 {i.product_id && <span className="px-1.5 rounded" style={{ background: COLORS.cardElev }}>재료샵 연결</span>}
                 {isLow(i) && <span className="px-1.5 rounded" style={{ background: COLORS.peach, color: COLORS.deep }}>부족</span>}
-                {noCost(i) && <span className="px-1.5 rounded" style={{ background: '#FDECEC', color: '#C0392B' }}>원가 미입력</span>}
+                {canCost && noCost(i) && <span className="px-1.5 rounded" style={{ background: '#FDECEC', color: '#C0392B' }}>원가 미입력</span>}
+                {canCost && i.pending_count > 0 && <span className="px-1.5 rounded" style={{ background: '#FDECEC', color: '#C0392B' }}>산 값 확인 {i.pending_count}</span>}
                 {!i.active && <span>사용 안 함</span>}
               </p>
             </div>
             <div className="text-right shrink-0">
               <p className="font-display text-base">{qtyText(i.stock_qty, i.unit)}</p>
-              <p className="font-mono text-[10px]" style={{ color: COLORS.muted }}>평균 {won(i.avg_cost)}</p>
+              {canCost && <p className="font-mono text-[10px]" style={{ color: COLORS.muted }}>평균 {won(i.avg_cost)}</p>}
             </div>
           </button>
         ))}
       </div>
-
-      <MarginReport month={month} setMonth={setMonth} items={items} />
     </>
   );
 }
 
-// 품목 추가, 정보 고치기
+// 품목 추가, 정보 고치기 (원가 담당)
 function ItemForm({ kind: initialKind, item, products, items, onDone }) {
   const editing = !!item;
   const [f, setF] = useState(() => item ? {
@@ -248,7 +302,7 @@ function ItemForm({ kind: initialKind, item, products, items, onDone }) {
 }
 
 // 품목 상세: 입고, 사용, 판매 기록 + 이력
-function ItemDetail({ item, products, items, onBack, onChanged }) {
+function ItemDetail({ item, canCost, products, items, onBack, onChanged }) {
   const [moves, setMoves] = useState(null);
   const [type, setType] = useState('purchase');
   const [qty, setQty] = useState('');
@@ -260,14 +314,15 @@ function ItemDetail({ item, products, items, onBack, onChanged }) {
   const [editing, setEditing] = useState(false);
 
   const loadMoves = useCallback(async () => {
-    const { data } = await supabase.from('inventory_moves').select('*').eq('item_id', item.id).order('moved_on', { ascending: false }).order('id', { ascending: false }).limit(60);
+    const { data } = await supabase.rpc('inventory_list_moves', { p_item: item.id, p_limit: 60 });
     setMoves(data || []);
   }, [item.id]);
   useEffect(() => { loadMoves(); }, [loadMoves]);
 
   if (editing) return <ItemForm item={item} products={products} items={items} onDone={() => { setEditing(false); onChanged(); }} />;
 
-  const needsCost = type === 'purchase' || type === 'cost_fix';
+  const actions = ACTIONS[item.kind].filter(t => canCost || !COST_ONLY_ACTIONS.includes(t));
+  const needsCost = canCost && (type === 'purchase' || type === 'cost_fix');
   const submit = async () => {
     let n = Number(qty);
     if (type === 'adjust') {
@@ -275,12 +330,12 @@ function ItemDetail({ item, products, items, onBack, onChanged }) {
       n = Number(qty) - Number(item.stock_qty);
       if (!n) return toast('지금 수량과 같습니다');
     } else if (type !== 'cost_fix' && !(n > 0)) return toast('수량을 넣어 주세요');
-    if (type === 'purchase' && !(Number(cost) >= 0 && cost !== '')) return toast(`${item.unit}당 산 값을 넣어 주세요`);
     if (type === 'cost_fix' && !(Number(cost) > 0)) return toast('원가를 넣어 주세요');
     setSaving(true);
     const { data, error } = await supabase.rpc('inventory_move', {
       p_item: item.id, p_type: type, p_qty: type === 'cost_fix' ? 0 : n,
-      p_unit_cost: needsCost ? Number(cost) : null, p_moved_on: date || null, p_memo: memo || null,
+      // 입고 단가를 비우면 "산 값 확인 필요"로 남는다
+      p_unit_cost: needsCost && cost !== '' ? Number(cost) : null, p_moved_on: date || null, p_memo: memo || null,
       p_sale_amount: type === 'shop_sale' && saleAmount !== '' ? Number(saleAmount) : null,
     });
     setSaving(false);
@@ -304,38 +359,46 @@ function ItemDetail({ item, products, items, onBack, onChanged }) {
             <p className="font-heading text-base mt-0.5">{item.name}</p>
             {item.memo && <p className="font-body text-xs mt-1" style={{ color: COLORS.stone }}>{item.memo}</p>}
           </div>
-          <Btn small tone="soft" onClick={() => setEditing(true)}>정보 고치기</Btn>
+          {canCost && <Btn small tone="soft" onClick={() => setEditing(true)}>정보 고치기</Btn>}
         </div>
-        <div className="grid grid-cols-3 gap-2 mt-3">
+        <div className={`grid ${canCost ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mt-3`}>
           <div><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>남은 수량</p><p className="font-display text-lg" style={{ color: isLow(item) ? COLORS.primary : COLORS.ink }}>{qtyText(item.stock_qty, item.unit)}</p></div>
-          <div><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>평균 원가</p><p className="font-display text-lg">{won(item.avg_cost)}</p></div>
-          <div><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>재고 금액</p><p className="font-display text-lg">{won(Number(item.stock_qty) * Number(item.avg_cost))}</p></div>
+          {canCost ? (
+            <>
+              <div><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>평균 원가</p><p className="font-display text-lg">{won(item.avg_cost)}</p></div>
+              <div><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>재고 금액</p><p className="font-display text-lg">{won(Number(item.stock_qty) * Number(item.avg_cost))}</p></div>
+            </>
+          ) : (
+            <div><p className="font-body text-[10px]" style={{ color: COLORS.muted }}>부족 알림 기준</p><p className="font-display text-lg">{Number(item.safety_stock) > 0 ? qtyText(item.safety_stock, item.unit) : '없음'}</p></div>
+          )}
         </div>
-        {noCost(item) && <p className="font-body text-xs mt-2" style={{ color: '#C0392B' }}>원가가 비어 있습니다. 아래에서 "원가 고치기"로 {item.unit}당 사온 값을 넣어 주세요. 비어 있으면 손익표의 재료 원가가 0원으로 잡힙니다.</p>}
+        {canCost && noCost(item) && <p className="font-body text-xs mt-2" style={{ color: '#C0392B' }}>원가가 비어 있습니다. 아래에서 "원가 고치기"로 {item.unit}당 사온 값을 넣어 주세요. 비어 있으면 손익표의 재료 원가가 0원으로 잡힙니다.</p>}
         {item.product_id && <p className="font-body text-[10px] mt-2" style={{ color: COLORS.muted }}>앱에서 결제되면 자동으로 빠지고, 결제가 취소되면 다시 들어옵니다. 재료샵에 보이는 재고 수량도 여기에 맞춰집니다.</p>}
       </Card>
 
       <Card className="mt-3">
         <p className="font-heading text-sm mb-2">기록하기</p>
         <div className="flex flex-wrap gap-1.5">
-          {ACTIONS[item.kind].map(t => (
+          {actions.map(t => (
             <button key={t} type="button" onClick={() => setType(t)} className="px-3 py-1.5 rounded-full font-heading text-xs"
               style={{ background: type === t ? COLORS.ink : COLORS.cardElev, color: type === t ? COLORS.white : COLORS.stone }}>{MOVE_LABEL[t]}</button>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2 mt-3">
-          {type !== 'cost_fix' && <Field label={qtyLabel} className={type === 'adjust' ? 'col-span-2' : ''}><MoneyInput value={qty} onChange={setQty} /></Field>}
-          {needsCost && <Field label={type === 'cost_fix' ? `${item.unit}당 원가` : `${item.unit}당 산 값`}><MoneyInput value={cost} onChange={setCost} /></Field>}
+          {type !== 'cost_fix' && <Field label={qtyLabel} className={type === 'adjust' || (type === 'purchase' && !canCost) ? 'col-span-2' : ''}><MoneyInput value={qty} onChange={setQty} /></Field>}
+          {needsCost && <Field label={type === 'cost_fix' ? `${item.unit}당 원가` : `${item.unit}당 산 값 (모르면 비워 두기)`}><MoneyInput value={cost} onChange={setCost} /></Field>}
           {type === 'shop_sale' && <Field label="받은 금액 (선택)"><MoneyInput value={saleAmount} onChange={setSaleAmount} /></Field>}
           <Field label="날짜"><input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} style={inputStyle} /></Field>
           <Field label="메모" className="col-span-2"><input value={memo} onChange={e => setMemo(e.target.value)} placeholder={type === 'purchase' ? '예: 거래처, 영수증 번호' : type === 'use' ? '예: 10월 정규반 수업' : ''} className={inputCls} style={inputStyle} /></Field>
         </div>
         <p className="font-body text-[10px] mt-2" style={{ color: COLORS.muted }}>
-          {type === 'purchase' && '입고는 비용이 아니라 재고로 잡힙니다. 손익표에는 팔거나 쓴 만큼만 원가로 들어가니, 같은 물건을 학원 비용(재료비, 소모품)에 또 넣지 마세요.'}
-          {type === 'shop_sale' && '학원에서 직접 판 것입니다. 매출은 급여의 점판이나 직접 입력 매출에 들어가고, 여기서는 재고와 원가만 뺍니다.'}
-          {type === 'use' && '시술이나 수업에 쓴 양입니다. 그때의 평균 원가로 손익표 비용에 들어갑니다.'}
+          {type === 'purchase' && (canCost
+            ? '입고는 비용이 아니라 재고로 잡힙니다. 손익표에는 팔거나 쓴 만큼만 원가로 들어가니, 같은 물건을 학원 비용(재료비, 소모품)에 또 넣지 마세요. 산 값을 비워 두면 "산 값 확인"으로 남습니다.'
+            : '들어온 수량만 넣어 주세요. 산 값은 원가 담당이 따로 넣습니다.')}
+          {type === 'shop_sale' && '학원에서 직접 판 것입니다. 매출은 급여의 점판이나 직접 입력 매출에 들어가고, 여기서는 재고만 뺍니다.'}
+          {type === 'use' && (canCost ? '시술이나 수업에 쓴 양입니다. 그때의 평균 원가로 손익표 비용에 들어갑니다.' : '시술이나 수업에 쓴 양입니다.')}
           {type === 'loss' && '깨지거나 유통기한이 지나 버린 양입니다.'}
-          {type === 'adjust' && '실제로 세어 본 수량을 넣으면 차이만큼 맞춥니다. 차이는 손익표에 폐기, 분실, 실사 차이로 들어갑니다.'}
+          {type === 'adjust' && `실제로 세어 본 수량을 넣으면 차이만큼 맞춥니다.${canCost ? ' 차이는 손익표에 폐기, 분실, 실사 차이로 들어갑니다.' : ''}`}
           {type === 'cost_fix' && '평균 원가를 직접 고칩니다. 원가 없이 불러온 품목에 처음 원가를 넣을 때 씁니다.'}
         </p>
         <Btn tone="primary" className="w-full mt-3" disabled={saving} onClick={submit}>{saving ? '저장 중' : `${MOVE_LABEL[type]} 기록`}</Btn>
@@ -349,15 +412,16 @@ function ItemDetail({ item, products, items, onBack, onChanged }) {
           {moves.map(m => (
             <div key={m.id} className="flex items-center justify-between gap-2 py-1.5 border-b last:border-0 font-body text-xs" style={{ borderColor: COLORS.light }}>
               <div className="min-w-0">
-                <p><b>{MOVE_LABEL[m.type]}</b> <span style={{ color: COLORS.muted }}>{m.moved_on.slice(5).replace('-', '.')}</span></p>
+                <p><b>{MOVE_LABEL[m.type]}</b> <span style={{ color: COLORS.muted }}>{m.moved_on.slice(5).replace('-', '.')} {m.by_name || (m.type.startsWith('app_') ? '자동' : '')}</span>
+                  {canCost && m.cost_pending && <span className="ml-1 px-1.5 rounded text-[10px]" style={{ background: '#FDECEC', color: '#C0392B' }}>산 값 확인</span>}</p>
                 {m.memo && <p className="text-[10px] truncate" style={{ color: COLORS.muted }}>{m.memo}</p>}
               </div>
               <div className="text-right shrink-0">
                 <p className="font-mono" style={{ color: Number(m.qty) > 0 ? COLORS.primary : COLORS.ink }}>
-                  {m.type === 'cost_fix' ? `원가 ${won(m.unit_cost)}` : `${Number(m.qty) > 0 ? '+' : ''}${qtyText(m.qty, item.unit)}`}
+                  {m.type === 'cost_fix' ? (canCost ? `원가 ${won(m.unit_cost)}` : '원가 고침') : `${Number(m.qty) > 0 ? '+' : ''}${qtyText(m.qty, item.unit)}`}
                 </p>
                 <p className="font-mono text-[10px]" style={{ color: COLORS.muted }}>
-                  {m.type !== 'cost_fix' && `${won(m.unit_cost)}씩, `}남음 {qtyText(m.stock_after, item.unit)}
+                  {canCost && m.type !== 'cost_fix' && `${won(m.unit_cost)}씩, `}남음 {qtyText(m.stock_after, item.unit)}
                 </p>
               </div>
             </div>
@@ -365,6 +429,61 @@ function ItemDetail({ item, products, items, onBack, onChanged }) {
         </Card>
       )}
     </>
+  );
+}
+
+// 원가, 마진 (원가 담당)
+function CostView({ month, setMonth }) {
+  const [items, reload] = useItems();
+  if (!items) return <Loading />;
+  return (
+    <>
+      <PendingCosts items={items} onChanged={reload} />
+      <MarginReport month={month} setMonth={setMonth} items={items} />
+    </>
+  );
+}
+
+// 재고 담당이 산 값 없이 넣은 입고에 실제 산 값 넣기
+function PendingCosts({ items, onChanged }) {
+  const [rows, setRows] = useState(null);
+  const [costs, setCosts] = useState({});
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('inventory_moves').select('id,item_id,qty,moved_on,memo').eq('cost_pending', true).order('moved_on');
+    setRows(data || []);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  if (!rows?.length) return null;
+  const item = (id) => items.find(i => i.id === id);
+  const save = async (r) => {
+    const v = costs[r.id];
+    if (v === '' || v === undefined) return toast('산 값을 넣어 주세요');
+    const { data, error } = await supabase.rpc('inventory_fix_pending', { p_move: r.id, p_unit_cost: Number(v) });
+    if (error || !data?.success) return toast('저장 실패: ' + (error?.message || data?.error || ''));
+    toast(`평균 원가를 ${won(data.avg)}으로 맞췄습니다`);
+    load();
+    onChanged();
+  };
+
+  return (
+    <Card className="mb-3">
+      <p className="font-heading text-sm">산 값 확인이 필요한 입고 {rows.length}건</p>
+      <p className="font-body text-[10px] mt-0.5 mb-2" style={{ color: COLORS.muted }}>산 값 없이 들어온 입고입니다. 넣기 전까지는 그때의 평균 원가로 계산해 둡니다.</p>
+      {rows.map(r => {
+        const it = item(r.item_id);
+        return (
+          <div key={r.id} className="flex items-center gap-2 py-2 border-t" style={{ borderColor: COLORS.light }}>
+            <div className="flex-1 min-w-0 font-body text-xs">
+              <p className="truncate"><b>{it?.name || '삭제된 품목'}</b> +{qtyText(r.qty, it?.unit)}</p>
+              <p className="text-[10px] truncate" style={{ color: COLORS.muted }}>{r.moved_on.slice(5).replace('-', '.')}{r.memo ? ` ${r.memo}` : ''}</p>
+            </div>
+            <div className="w-28"><MoneyInput value={costs[r.id] ?? ''} onChange={v => setCosts(c => ({ ...c, [r.id]: v }))} /></div>
+            <Btn small tone="ink" onClick={() => save(r)}>확인</Btn>
+          </div>
+        );
+      })}
+    </Card>
   );
 }
 
@@ -398,7 +517,7 @@ function MarginReport({ month, setMonth, items }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 mt-6 mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <p className="font-heading text-base">{monthLabel(month)} 원가 <span className="font-body text-xs" style={{ color: COLORS.muted }}>{periodLabel(month).split(',')[0]}</span></p>
         <MonthNav month={month} onChange={setMonth} />
       </div>

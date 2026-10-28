@@ -24,6 +24,16 @@ export const ACTIONS = {
   sale: ['purchase', 'shop_sale', 'use', 'loss', 'adjust', 'cost_fix'],
   supply: ['purchase', 'use', 'loss', 'adjust', 'cost_fix'],
 };
+// 원가 담당만 하는 일 (재고 담당 화면에서는 뺀다)
+export const COST_ONLY_ACTIONS = ['cost_fix'];
+
+// 내 권한: { stock: 재고 기록, cost: 원가, 마진 } — db/2026-10-28_inventory_v2_access.sql
+//   함수가 아직 없으면(SQL 실행 전) missing
+export async function loadInventoryAccess() {
+  const { data, error } = await supabase.rpc('inventory_my_access');
+  if (error) return { stock: false, cost: false, missing: true };
+  return { stock: !!data?.stock, cost: !!data?.cost };
+}
 
 export const kindLabel = (k) => KINDS.find(x => x.id === k)?.label || k;
 export const qtyText = (n, unit) => `${Number(n || 0).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}${unit || ''}`;

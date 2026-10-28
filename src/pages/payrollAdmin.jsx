@@ -22,7 +22,7 @@ import {
 import { LeaveAdmin, DocumentsAdmin, CertificateMenu } from './payrollHr';
 import { ApprovalInbox } from './payrollApproval';
 import { PdfImportPanel } from './payrollPdf';
-import { InventoryAdmin } from './payrollInventory';
+import { InventoryPanel } from './payrollInventory';
 import { loadInventoryCost, summarizeCost } from '../lib/inventory';
 import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Search, Download, Link2, Unlink, FileText, Paperclip, Wallet, Upload } from 'lucide-react';
 
@@ -103,7 +103,7 @@ export function AdminPayroll({ user }) {
           <div className="mt-4">
             {tab === 'overview' && <Overview user={user} month={month} setMonth={setMonth} settings={settings} />}
             {tab === 'pnl' && <ProfitLoss month={month} setMonth={setMonth} settings={settings} />}
-            {tab === 'stock' && <InventoryAdmin month={month} setMonth={setMonth} />}
+            {tab === 'stock' && <InventoryPanel month={month} setMonth={setMonth} />}
             {tab === 'staff' && <StaffManager user={user} settings={settings} />}
             {tab === 'leave' && <><ApprovalInbox user={user} settings={settings} /><LeaveAdmin user={user} settings={settings} /></>}
             {tab === 'docs' && <DocumentsAdmin user={user} />}
