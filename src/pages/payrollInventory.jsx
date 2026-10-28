@@ -1,11 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { supabase } from '../lib/supabase';
 import { COLORS } from '../lib/colors';
 import { toast } from '../lib/toast';
 import { confirmDialog } from '../lib/dialog';
 import { PageIntro } from '../components/common';
 import { won, monthLabel, payPeriod, periodLabel, todayStr, thisMonth } from '../lib/payroll';
-import { fetchAll } from '../lib/payrollData';
+import { fetchAll, loadSettings } from '../lib/payrollData';
 import { Card, SectionTitle, MonthNav, Btn, Chips, Field, MoneyInput, Loading, inputCls, inputStyle } from '../components/payrollUi';
 import { Plus, ChevronLeft, Search, Download, AlertTriangle } from 'lucide-react';
 import { KINDS, INVENTORY_CATEGORIES, UNITS, MOVE_LABEL, ACTIONS, COST_ONLY_ACTIONS, kindLabel, qtyText, isLow, noCost, summarizeCost, loadInventoryAccess } from '../lib/inventory';
@@ -15,6 +15,8 @@ import { KINDS, INVENTORY_CATEGORIES, UNITS, MOVE_LABEL, ACTIONS, COST_ONLY_ACTI
 //   재고 담당(원장님, 운영진, 재직 직원): 수량만 기록, 원가는 안 보임
 //   원가 담당(원장님 + inventory_managers): 품목 관리, 원가, 마진
 // =============================================================
+
+const ProfitLoss = lazy(() => import('./payrollAdmin').then(m => ({ default: m.ProfitLoss })));
 
 // 운영진 메뉴의 "재고 관리" 화면
 export function InventoryPage() {
@@ -30,7 +32,8 @@ export function InventoryPanel({ month: monthProp, setMonth: setMonthProp }) {
   const [ownMonth, setOwnMonth] = useState(thisMonth());
   const month = monthProp || ownMonth, setMonth = setMonthProp || setOwnMonth;
   const [access, setAccess] = useState(null);
-  const [view, setView] = useState('stock');   // stock 재고 / cost 원가, 마진
+  const [view, setView] = useState('stock');   // stock 재고 / cost 원가, 마진 / pnl 손익표(급여 관리 밖에서만)
+  const showPnl = !monthProp;   // 급여 관리 안에서는 손익표 탭이 따로 있다
 
   useEffect(() => { loadInventoryAccess().then(setAccess); }, []);
 
@@ -50,15 +53,15 @@ export function InventoryPanel({ month: monthProp, setMonth: setMonthProp }) {
   return (
     <>
       {access.cost && (
-        <div className="grid grid-cols-2 gap-1 mb-3 p-1 rounded-xl" style={{ background: COLORS.cardElev }}>
-          {[['stock', '재고'], ['cost', '원가, 마진']].map(([id, label]) => (
+        <div className={`grid ${showPnl ? 'grid-cols-3' : 'grid-cols-2'} gap-1 mb-3 p-1 rounded-xl`} style={{ background: COLORS.cardElev }}>
+          {[['stock', '재고'], ['cost', '원가, 마진'], ...(showPnl ? [['pnl', '손익표']] : [])].map(([id, label]) => (
             <button key={id} onClick={() => setView(id)} className="py-2 rounded-lg font-heading text-xs"
               style={{ background: view === id ? COLORS.card : 'transparent', color: view === id ? COLORS.ink : COLORS.stone }}>{label}</button>
           ))}
         </div>
       )}
-      {view === 'cost' && access.cost
-        ? <CostView month={month} setMonth={setMonth} />
+      {view === 'pnl' && access.cost ? <PnlView month={month} setMonth={setMonth} />
+        : view === 'cost' && access.cost ? <CostView month={month} setMonth={setMonth} />
         : <StockView canCost={access.cost} />}
     </>
   );
@@ -429,6 +432,19 @@ function ItemDetail({ item, canCost, products, items, onBack, onChanged }) {
         </Card>
       )}
     </>
+  );
+}
+
+// 손익표 보기 (원가 담당, 넣고 고치는 건 원장님이 급여 관리에서)
+function PnlView({ month, setMonth }) {
+  const [settings, setSettings] = useState(null);
+  useEffect(() => { loadSettings().then(setSettings); }, []);
+  if (!settings) return <Loading />;
+  return (
+    <Suspense fallback={<Loading />}>
+      <p className="font-body text-[10px] mb-2" style={{ color: COLORS.muted }}>보기 전용입니다. 매출과 비용 입력은 원장님이 급여 관리에서 합니다.</p>
+      <ProfitLoss month={month} setMonth={setMonth} settings={settings} readOnly />
+    </Suspense>
   );
 }
 

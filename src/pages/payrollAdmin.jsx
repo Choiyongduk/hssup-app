@@ -647,7 +647,8 @@ function RecurringCosts({ list, onChanged }) {
   );
 }
 
-function ProfitLoss({ month, setMonth, settings }) {
+// readOnly: 원가 담당이 보는 손익표 (보기만, db/2026-10-28_pnl_viewer.sql)
+export function ProfitLoss({ month, setMonth, settings, readOnly }) {
   const [all, setAll] = useState(null);
   const [costs, setCosts] = useState([]);
   const [revenues, setRevenues] = useState([]);
@@ -666,7 +667,7 @@ function ProfitLoss({ month, setMonth, settings }) {
       const [a, rc] = await Promise.all([loadMonthAll(month), supabase.from('payroll_recurring_costs').select('*').order('id')]);
       // 반복 비용을 이 달 비용으로 채운다 (지난 달과 이번 달만)
       const rec = rc.data || [];
-      if (month <= thisMonth()) {
+      if (!readOnly && month <= thisMonth()) {
         const { data: existing } = await supabase.from('payroll_costs').select('recurring_id').eq('month', month).not('recurring_id', 'is', null);
         const have = new Set((existing || []).map(x => x.recurring_id));
         const missing = rec.filter(r => r.active && r.start_month <= month && (!r.end_month || month <= r.end_month) && !have.has(r.id));
@@ -685,7 +686,7 @@ function ProfitLoss({ month, setMonth, settings }) {
       setRevenues(rvs.data || []);
       setOrders(od);
     } catch (e) { toast('불러오기 실패: ' + e.message); }
-  }, [month]);
+  }, [month, readOnly]);
   useEffect(() => { setAll(null); reload(); }, [reload]);
 
   useEffect(() => {
@@ -795,9 +796,11 @@ function ProfitLoss({ month, setMonth, settings }) {
               {revenues.map(r => (
                 <div key={r.id} className="flex items-center justify-between py-1 font-body text-xs">
                   <span><b>{r.category}</b> {r.description} {r.date && <span style={{ color: COLORS.muted }}>{r.date.slice(5)}</span>}</span>
-                  <span className="flex items-center gap-1"><span className="font-mono">{won(r.amount)}</span><button onClick={() => delRevenue(r)} className="p-1"><Trash2 size={12} /></button></span>
+                  <span className="flex items-center gap-1"><span className="font-mono">{won(r.amount)}</span>{!readOnly && <button onClick={() => delRevenue(r)} className="p-1"><Trash2 size={12} /></button>}</span>
                 </div>
               ))}
+              {readOnly && revenues.length === 0 && <p className="font-body text-xs" style={{ color: COLORS.muted }}>없음</p>}
+              {!readOnly && <>
               <div className="grid grid-cols-2 gap-2 mt-2">
                 <select value={rv.category} onChange={e => setRv(x => ({ ...x, category: e.target.value }))} className={inputCls} style={inputStyle}>
                   {REVENUE_CATEGORIES.map(c => <option key={c}>{c}</option>)}
@@ -807,6 +810,7 @@ function ProfitLoss({ month, setMonth, settings }) {
                 <input type="date" value={rv.date} onChange={e => setRv(x => ({ ...x, date: e.target.value }))} className={inputCls} style={inputStyle} />
               </div>
               <Btn small tone="ink" className="w-full mt-2" onClick={addRevenue}><Plus size={13} /> 매출 추가</Btn>
+              </>}
             </Card>
 
             <Card>
@@ -816,10 +820,12 @@ function ProfitLoss({ month, setMonth, settings }) {
                   <span><b>{c.category}</b> {c.description} {c.recurring_id && <span style={{ color: COLORS.muted }}>(반복)</span>} {c.date && <span style={{ color: COLORS.muted }}>{c.date.slice(5)}</span>}</span>
                   <span className="flex items-center gap-1">
                     {c.receipt_path && <button onClick={() => openPayrollFile(c.receipt_path)} className="p-1"><Paperclip size={12} /></button>}
-                    <span className="font-mono">{won(c.amount)}</span><button onClick={() => delCost(c)} className="p-1"><Trash2 size={12} /></button>
+                    <span className="font-mono">{won(c.amount)}</span>{!readOnly && <button onClick={() => delCost(c)} className="p-1"><Trash2 size={12} /></button>}
                   </span>
                 </div>
               ))}
+              {readOnly && costs.length === 0 && <p className="font-body text-xs" style={{ color: COLORS.muted }}>없음</p>}
+              {!readOnly && <>
               <div className="grid grid-cols-2 gap-2 mt-2">
                 <select value={f.category} onChange={e => setF(x => ({ ...x, category: e.target.value }))} className={inputCls} style={inputStyle}>
                   {COST_CATEGORIES.map(c => <option key={c}>{c}</option>)}
@@ -832,8 +838,9 @@ function ProfitLoss({ month, setMonth, settings }) {
                 <FilePick onPick={setPhoto}><Paperclip size={12} /> {photo ? photo.name.slice(0, 16) : '영수증 사진'}</FilePick>
                 <Btn small tone="ink" className="flex-1" onClick={addCost}><Plus size={13} /> 비용 추가</Btn>
               </div>
+              </>}
             </Card>
-            <RecurringCosts list={recurring} onChanged={reload} />
+            {!readOnly && <RecurringCosts list={recurring} onChanged={reload} />}
           </div>
 
           <div className="mt-3 md:mt-0">
