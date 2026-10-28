@@ -22,6 +22,8 @@ import {
 import { LeaveAdmin, DocumentsAdmin, CertificateMenu } from './payrollHr';
 import { ApprovalInbox } from './payrollApproval';
 import { PdfImportPanel } from './payrollPdf';
+import { InventoryAdmin } from './payrollInventory';
+import { loadInventoryCost, summarizeCost } from '../lib/inventory';
 import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Search, Download, Link2, Unlink, FileText, Paperclip, Wallet, Upload } from 'lucide-react';
 
 // =============================================================
@@ -30,6 +32,7 @@ import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Se
 const TABS = [
   { id: 'overview', label: '이번 달 현황', short: '현황' },
   { id: 'pnl', label: '손익표', short: '손익' },
+  { id: 'stock', label: '재고, 원가', short: '재고' },
   { id: 'staff', label: '직원 관리', short: '직원' },
   { id: 'leave', label: '결재, 근무', short: '결재' },
   { id: 'docs', label: '서류함', short: '서류' },
@@ -87,8 +90,8 @@ export function AdminPayroll({ user }) {
     <>
       <PageIntro ko="급여 관리" en="Payroll" />
       <div className="px-5 pb-10" style={{ wordBreak: 'keep-all' }}>
-        {/* 휴대폰: 4칸 두 줄로 탭이 다 보이게 / PC: 한 줄 */}
-        <div className="grid grid-cols-4 gap-1.5 md:flex md:flex-wrap">
+        {/* 휴대폰: 5칸 두 줄로 탭이 다 보이게 / PC: 한 줄 */}
+        <div className="grid grid-cols-5 gap-1.5 md:flex md:flex-wrap">
           {TABS.map(t => (
             <button key={t.id} onClick={() => setTab(t.id)} className="px-1 md:px-3.5 py-2 rounded-xl md:rounded-full font-heading text-xs whitespace-nowrap transition-all"
               style={{ background: tab === t.id ? COLORS.ink : COLORS.cardElev, color: tab === t.id ? COLORS.white : COLORS.stone }}>
@@ -100,6 +103,7 @@ export function AdminPayroll({ user }) {
           <div className="mt-4">
             {tab === 'overview' && <Overview user={user} month={month} setMonth={setMonth} settings={settings} />}
             {tab === 'pnl' && <ProfitLoss month={month} setMonth={setMonth} settings={settings} />}
+            {tab === 'stock' && <InventoryAdmin month={month} setMonth={setMonth} />}
             {tab === 'staff' && <StaffManager user={user} settings={settings} />}
             {tab === 'leave' && <><ApprovalInbox user={user} settings={settings} /><LeaveAdmin user={user} settings={settings} /></>}
             {tab === 'docs' && <DocumentsAdmin user={user} />}
@@ -649,6 +653,7 @@ function ProfitLoss({ month, setMonth, settings }) {
   const [revenues, setRevenues] = useState([]);
   const [orders, setOrders] = useState([]);
   const [recurring, setRecurring] = useState([]);
+  const [stockCost, setStockCost] = useState(null);  // 재고에서 나간 원가 (재고 표가 없으면 null)
   const [trend, setTrend] = useState(null);
   const [f, setF] = useState({ category: '재료비', description: '', amount: '', date: '' });
   const [photo, setPhoto] = useState(null);
@@ -667,12 +672,14 @@ function ProfitLoss({ month, setMonth, settings }) {
         const missing = rec.filter(r => r.active && r.start_month <= month && (!r.end_month || month <= r.end_month) && !have.has(r.id));
         if (missing.length) await supabase.from('payroll_costs').insert(missing.map(r => ({ month, category: r.category, description: r.description, amount: r.amount, recurring_id: r.id })));
       }
-      const [c, rvs, od] = await Promise.all([
+      const [c, rvs, od, sc] = await Promise.all([
         supabase.from('payroll_costs').select('*').eq('month', month).order('id'),
         supabase.from('payroll_revenues').select('*').eq('month', month).order('id'),
         fetchAll(() => supabase.from('orders').select('id,amount,item_type,paid_at').eq('status', 'paid').gte('paid_at', from).lte('paid_at', to).order('id')).catch(() => []),
+        loadInventoryCost(p.start, p.end),
       ]);
       setAll(a);
+      setStockCost(sc);
       setRecurring(rec);
       setCosts(c.data || []);
       setRevenues(rvs.data || []);
@@ -689,13 +696,16 @@ function ProfitLoss({ month, setMonth, settings }) {
       supabase.from('payroll_costs').select('month,amount').gte('month', months[0]).lte('month', month),
       supabase.from('payroll_revenues').select('month,amount').gte('month', months[0]).lte('month', month),
       fetchAll(() => supabase.from('orders').select('id,amount,paid_at').eq('status', 'paid').gte('paid_at', from).lte('paid_at', to).order('id')).catch(() => []),
-    ]).then(([m, c, r, o]) => {
+      fetchAll(() => supabase.from('inventory_moves').select('id,type,amount,moved_on')
+        .in('type', ['app_sale', 'shop_sale', 'app_return', 'use', 'loss', 'adjust'])
+        .gte('moved_on', payPeriod(months[0]).start).lte('moved_on', payPeriod(month).end).order('id')).catch(() => []),
+    ]).then(([m, c, r, o, mv]) => {
       setTrend(months.map(mm => {
         const rs = (m.data || []).filter(x => x.month === mm && x.result).map(x => x.result);
         const service = rs.reduce((s, x) => s + (x.sales || 0) - (x.discount || 0) + (x.product || 0), 0);
         const other = sumBy((r.data || []).filter(x => x.month === mm), 'amount') + o.filter(x => payMonthOf(kstDate(x.paid_at)) === mm).reduce((s, x) => s + Number(x.amount || 0), 0);
         const labor = sumBy(rs, 'employerCost');
-        const cost = sumBy((c.data || []).filter(x => x.month === mm), 'amount');
+        const cost = sumBy((c.data || []).filter(x => x.month === mm), 'amount') + summarizeCost(mv.filter(x => payMonthOf(x.moved_on) === mm)).total;
         return { month: mm, revenue: service + other, labor, cost, profit: service + other - labor - cost, n: rs.length };
       }));
     });
@@ -739,7 +749,8 @@ function ProfitLoss({ month, setMonth, settings }) {
   const manualByCat = revenues.reduce((o, r) => ({ ...o, [r.category]: (o[r.category] || 0) + r.amount }), {});
   const totalRevenue = service + appCourse + appProduct + sumBy(revenues, 'amount');
   const labor = sumBy(results, 'employerCost');
-  const costTotal = sumBy(costs, 'amount');
+  const stockTotal = stockCost?.total || 0;
+  const costTotal = sumBy(costs, 'amount') + stockTotal;
   const profit = totalRevenue - labor - costTotal;
   const maxTrend = Math.max(1, ...(trend || []).map(t => Math.max(t.revenue, t.labor + t.cost)));
 
@@ -766,6 +777,9 @@ function ProfitLoss({ month, setMonth, settings }) {
               {Object.entries(manualByCat).map(([k, v]) => line(`${k} (직접 입력)`, v, false, true))}
               {line('매출 합계', totalRevenue, true)}
               <p className="font-heading text-xs mt-3 mb-1" style={{ color: COLORS.muted }}>비용</p>
+              {stockCost && line('판매한 상품 원가 (재고)', -stockCost.sold, false, true)}
+              {stockCost && line('소모품 사용 (재고)', -stockCost.used, false, true)}
+              {stockCost && stockCost.lost !== 0 && line('폐기, 분실, 실사 차이 (재고)', -stockCost.lost, false, true)}
               {rows.map(r => line(`${r.emp.name} 인건비`, -r.result.employerCost, false, true))}
               {Object.entries(costs.reduce((o, c) => ({ ...o, [c.category]: (o[c.category] || 0) + c.amount }), {})).map(([k, v]) => line(k, -v, false, true))}
               {line('비용 합계', -(labor + costTotal), true)}
@@ -773,7 +787,7 @@ function ProfitLoss({ month, setMonth, settings }) {
                 <span className="font-heading text-sm">남는 돈</span>
                 <span className="font-display text-lg">{won(profit)}</span>
               </div>
-              <p className="font-body text-[10px] mt-2" style={{ color: COLORS.muted }}>급여 기간(28일 ~ 27일) 기준입니다. 인건비는 세전 지급액에 사업주 4대보험, 퇴직금 적립, 업무비를 더한 금액이고, 확정 전인 직원은 예상치입니다. 앱 결제는 결제 완료된 주문만 셉니다.</p>
+              <p className="font-body text-[10px] mt-2" style={{ color: COLORS.muted }}>급여 기간(28일 ~ 27일) 기준입니다. 인건비는 세전 지급액에 사업주 4대보험, 퇴직금 적립, 업무비를 더한 금액이고, 확정 전인 직원은 예상치입니다. 앱 결제는 결제 완료된 주문만 셉니다.{stockCost ? ' 재고 원가는 재고, 원가 탭에서 팔거나 쓴 만큼만 들어갑니다. 재고에 입고한 물건은 학원 비용에 또 넣지 마세요.' : ''}</p>
             </Card>
 
             <Card>

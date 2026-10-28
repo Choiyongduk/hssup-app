@@ -4563,6 +4563,7 @@ export function AdminProducts({ user }) {
       price: product.price || '',
       original_price: product.original_price || '',
       stock: product.stock || 0,
+      stock_managed: !!product.stock_managed,
       badge: product.badge || '',
       description: product.description || '',
       is_active: product.is_active !== false,
@@ -4594,7 +4595,8 @@ export function AdminProducts({ user }) {
         category: form.category,
         price: parseInt(form.price) || 0,
         original_price: form.original_price ? parseInt(form.original_price) : null,
-        stock: parseInt(form.stock) || 0,
+        // 재고 관리(급여 관리 > 재고, 원가)와 연결된 상품은 재고를 거기서만 바꾼다
+        ...(form.stock_managed ? {} : { stock: parseInt(form.stock) || 0 }),
         badge: form.badge || null,
         description: form.description,
         image_urls: imageUrls,
@@ -4759,9 +4761,10 @@ export function AdminProducts({ user }) {
               <div>
                 <label className="font-mono text-[10px] font-bold tracking-widest uppercase" style={{ color: COLORS.stone }}>재고</label>
                 <input type="number" value={form.stock} onChange={e => setForm({...form, stock: e.target.value})}
-                  placeholder="10"
+                  placeholder="10" disabled={form.stock_managed}
                   className="w-full font-body text-sm font-medium border-b py-2 mt-1 bg-transparent outline-none"
-                  style={{ borderColor: COLORS.light, color: COLORS.ink }} />
+                  style={{ borderColor: COLORS.light, color: form.stock_managed ? COLORS.stone : COLORS.ink }} />
+                {form.stock_managed && <p className="font-body text-[10px] mt-1" style={{ color: COLORS.stone }}>재고 관리와 연결된 상품입니다. 수량은 재고 관리에서 바꿉니다.</p>}
               </div>
               <div>
                 <label className="font-mono text-[10px] font-bold tracking-widest uppercase" style={{ color: COLORS.stone }}>배지</label>
