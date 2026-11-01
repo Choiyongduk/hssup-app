@@ -53,16 +53,78 @@ export function InventoryPanel({ month: monthProp, setMonth: setMonthProp }) {
   return (
     <>
       {access.cost && (
-        <div className={`grid ${showPnl ? 'grid-cols-3' : 'grid-cols-2'} gap-1 mb-3 p-1 rounded-xl`} style={{ background: COLORS.cardElev }}>
-          {[['stock', '재고'], ['cost', '원가, 마진'], ...(showPnl ? [['pnl', '손익표']] : [])].map(([id, label]) => (
+        <div className={`grid ${showPnl ? 'grid-cols-4' : 'grid-cols-2'} gap-1 mb-3 p-1 rounded-xl`} style={{ background: COLORS.cardElev }}>
+          {[['stock', '재고'], ['cost', '원가, 마진'], ...(showPnl ? [['pnl', '손익표'], ['types', '직원 구분']] : [])].map(([id, label]) => (
             <button key={id} onClick={() => setView(id)} className="py-2 rounded-lg font-heading text-xs"
               style={{ background: view === id ? COLORS.card : 'transparent', color: view === id ? COLORS.ink : COLORS.stone }}>{label}</button>
           ))}
         </div>
       )}
-      {view === 'pnl' && access.cost ? <PnlView month={month} setMonth={setMonth} />
+      {view === 'types' && access.cost ? <EmployeeTypes />
+        : view === 'pnl' && access.cost ? <PnlView month={month} setMonth={setMonth} />
         : view === 'cost' && access.cost ? <CostView month={month} setMonth={setMonth} />
         : <StockView canCost={access.cost} />}
+    </>
+  );
+}
+
+// 👥 직원 구분: 정규직은 내 업무 탭을 모두, 프리랜서는 정산만 — db/2026-11-01_employment_type_access.sql
+//   급여 계산(4대보험 / 3.3%)도 이 구분을 따른다.
+function EmployeeTypes() {
+  const [rows, setRows] = useState(null);
+  const [missing, setMissing] = useState(false);
+  const [busy, setBusy] = useState(null);
+  const reload = useCallback(async () => {
+    const { data, error } = await supabase.rpc('payroll_list_employee_types');
+    if (error) { setMissing(true); setRows([]); return; }
+    setRows(data || []);
+  }, []);
+  useEffect(() => { reload(); }, [reload]);
+
+  const change = async (emp, type) => {
+    if (emp.employment_type === type) return;
+    const to = type === 'regular' ? '정규직' : '프리랜서';
+    if (!(await confirmDialog(`${emp.name}님을 ${to}으로 바꿀까요?\n\n급여 계산이 ${type === 'regular' ? '4대보험' : '3.3% 원천징수'} 방식으로 바뀝니다. 기본급, 지원금 같은 금액은 원장님이 직원 관리에서 확인해 주셔야 합니다.`))) return;
+    setBusy(emp.id);
+    const { error } = await supabase.rpc('payroll_set_employment_type', { p_employee: emp.id, p_type: type });
+    setBusy(null);
+    if (error) { toast('바꾸지 못했습니다: ' + error.message); return; }
+    toast(`${emp.name}님을 ${to}으로 바꿨습니다`);
+    reload();
+  };
+
+  if (!rows) return <Loading />;
+  if (missing) {
+    return (
+      <Card>
+        <p className="font-heading text-sm">직원 구분을 쓰려면 데이터베이스 준비가 필요합니다</p>
+        <p className="font-body text-xs mt-1" style={{ color: COLORS.stone }}>Supabase SQL Editor 에서 db/2026-11-01_employment_type_access.sql 을 실행해 주세요.</p>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <Card>
+        <p className="font-body text-xs" style={{ color: COLORS.stone }}>정규직은 내 업무에서 정산, 결재, 서류, 기록, 재고를 모두 씁니다. 프리랜서는 시술을 넣는 정산 화면만 보입니다.</p>
+      </Card>
+      <div className="space-y-2 mt-3">
+        {rows.map(emp => (
+          <Card key={emp.id}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-heading text-sm truncate">{emp.name} <span className="font-body text-[11px]" style={{ color: COLORS.muted }}>{emp.title || ''}{emp.status === 'resigned' ? ' / 퇴사' : ''}</span></p>
+              </div>
+              <div className="shrink-0 grid grid-cols-2 gap-1 p-1 rounded-xl" style={{ background: COLORS.cardElev, opacity: busy === emp.id ? 0.5 : 1 }}>
+                {[['regular', '정규직'], ['freelancer', '프리랜서']].map(([id, label]) => (
+                  <button key={id} disabled={busy === emp.id} onClick={() => change(emp, id)} className="px-3 py-1.5 rounded-lg font-heading text-xs"
+                    style={{ background: emp.employment_type === id ? COLORS.primary : 'transparent', color: emp.employment_type === id ? COLORS.white : COLORS.stone }}>{label}</button>
+                ))}
+              </div>
+            </div>
+          </Card>
+        ))}
+        {!rows.length && <p className="font-body text-xs text-center py-6" style={{ color: COLORS.muted }}>등록된 직원이 없습니다</p>}
+      </div>
     </>
   );
 }

@@ -173,12 +173,15 @@ function MyPayroll({ user }) {
           {tab === 'pay' && <MonthNav month={month} onChange={setMonth} />}
         </div>
         {/* 시술 내역이 길어져도 결재, 서류를 바로 열 수 있게 탭으로 나눈다 */}
-        <div className={`grid ${employee.status === 'active' ? 'grid-cols-5' : 'grid-cols-4'} gap-1 mt-3 p-1 rounded-xl`} style={{ background: COLORS.cardElev }}>
-          {[['pay', t.pay], ['approval', '결재'], ['docs', '서류'], ['record', '내 기록'], ...(employee.status === 'active' ? [['stock', '재고']] : [])].map(([id, label]) => (
-            <button key={id} onClick={() => setTab(id)} className="py-2 rounded-lg font-heading text-xs"
-              style={{ background: tab === id ? COLORS.card : 'transparent', color: tab === id ? COLORS.ink : COLORS.stone }}>{label}</button>
-          ))}
-        </div>
+        {/* 프리랜서는 정산 탭만 (결재, 서류, 기록, 재고는 정규직 업무) */}
+        {!isFreelancer && (
+          <div className={`grid ${employee.status === 'active' ? 'grid-cols-5' : 'grid-cols-4'} gap-1 mt-3 p-1 rounded-xl`} style={{ background: COLORS.cardElev }}>
+            {[['pay', t.pay], ['approval', '결재'], ['docs', '서류'], ['record', '내 기록'], ...(employee.status === 'active' ? [['stock', '재고']] : [])].map(([id, label]) => (
+              <button key={id} onClick={() => setTab(id)} className="py-2 rounded-lg font-heading text-xs"
+                style={{ background: tab === id ? COLORS.card : 'transparent', color: tab === id ? COLORS.ink : COLORS.stone }}>{label}</button>
+            ))}
+          </div>
+        )}
 
         {tab === 'approval' && <ApprovalPanel employee={employee} user={user} settings={settings} />}
         {tab === 'docs' && <MyDocuments employee={employee} user={user} />}
