@@ -435,7 +435,7 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
         </button>
 
         <button onClick={() => setCurrentPage('admin-ai')} className="rounded-3xl p-5 text-left relative overflow-hidden" style={{ background: COLORS.ink }}>
-          <div className="absolute -top-12 -right-12 w-40 h-40 rounded-full" style={{ background: 'rgba(255,92,31,0.18)' }}></div>
+          <div className="absolute -top-12 -right-12 w-40 h-40 rounded-full" style={{ background: 'rgba(255,69,0,0.18)' }}></div>
           <div className="relative flex flex-col h-full" style={{ color: COLORS.white }}>
             <p className="font-mono text-[9px] font-bold tracking-[0.2em] uppercase" style={{ color: COLORS.primary }}>━━ AI Office</p>
             <p className="font-display text-3xl mt-2 leading-none tracking-tighter">
@@ -474,8 +474,8 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
                         </p>
                         <div className="w-full rounded-t-lg" style={{ 
                           height: `${Math.max(heightPercent, 2)}%`,
-                          background: isCurrentMonth ? COLORS.primary : 'rgba(255, 92, 31, 0.35)',
-                          boxShadow: isCurrentMonth ? '0 0 16px rgba(255, 92, 31, 0.5)' : 'none',
+                          background: isCurrentMonth ? COLORS.primary : 'rgba(255, 69, 0, 0.35)',
+                          boxShadow: isCurrentMonth ? '0 0 16px rgba(255, 69, 0, 0.5)' : 'none',
                           transition: 'height 0.6s ease',
                           minHeight: '4px',
                         }}></div>
@@ -538,7 +538,7 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
           <button onClick={() => setCurrentPage('admin-approvals')} 
             className="rounded-2xl p-3 text-center transition-transform active:scale-95"
             style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2" style={{ background: 'rgba(255,92,31,0.12)' }}>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2" style={{ background: 'rgba(255,69,0,0.12)' }}>
               <UserPlus size={18} style={{ color: COLORS.primary }} strokeWidth={2} />
             </div>
             <p className="font-display text-2xl tracking-tight" style={{ color: COLORS.ink }}>{stats.newStudents}</p>
@@ -548,7 +548,7 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
           <button onClick={() => setCurrentPage(canViewRevenue ? 'admin-orders' : 'admin-shipments')}
             className="rounded-2xl p-3 text-center transition-transform active:scale-95"
             style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2" style={{ background: 'rgba(255,92,31,0.12)' }}>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2" style={{ background: 'rgba(255,69,0,0.12)' }}>
               <CreditCard size={18} style={{ color: COLORS.primary }} strokeWidth={2} />
             </div>
             <p className="font-display text-2xl tracking-tight" style={{ color: COLORS.ink }}>{stats.monthOrders}</p>
@@ -557,7 +557,7 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
           <button onClick={() => setCurrentPage('admin-qna')}
             className="rounded-2xl p-3 text-center transition-transform active:scale-95"
             style={{ background: stats.pendingQna > 0 ? COLORS.peach : COLORS.card, border: `1px solid ${stats.pendingQna > 0 ? COLORS.primary : COLORS.light}` }}>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2" style={{ background: stats.pendingQna > 0 ? 'rgba(255,92,31,0.2)' : 'rgba(255,92,31,0.12)' }}>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-2" style={{ background: stats.pendingQna > 0 ? 'rgba(255,69,0,0.2)' : 'rgba(255,69,0,0.12)' }}>
               <MessageCircle size={18} style={{ color: COLORS.primary }} strokeWidth={2} />
             </div>
             <p className="font-display text-2xl tracking-tight" style={{ color: stats.pendingQna > 0 ? COLORS.primary : COLORS.ink }}>{stats.pendingQna}</p>
@@ -576,7 +576,7 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
               <button key={item.id} onClick={() => setCurrentPage(item.id)}
                 className="rounded-2xl p-3 flex flex-col items-center text-center transition-transform active:scale-95"
                 style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-                <div className="w-11 h-11 rounded-xl flex items-center justify-center mb-2 glow-soft" style={{ background: 'rgba(255,92,31,0.1)', border: `1px solid rgba(255,92,31,0.25)` }}>
+                <div className="w-11 h-11 rounded-xl flex items-center justify-center mb-2 glow-soft" style={{ background: 'rgba(255,69,0,0.1)', border: `1px solid rgba(255,69,0,0.25)` }}>
                   <Icon size={19} strokeWidth={1.8} style={{ color: COLORS.primary }} />
                 </div>
                 <p className="font-heading text-xs leading-tight" style={{ color: COLORS.ink }}>{item.ko}</p>
@@ -742,7 +742,7 @@ export function AdminTrends({ user }) {
         </div>
 
         {!showForm && (
-          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 92, 31, 0.35)' }}>
+          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 69, 0, 0.35)' }}>
             <Plus size={14} strokeWidth={2.5} />새 트렌드 속보
           </button>
         )}
@@ -1070,7 +1070,7 @@ export function AdminTips({ user }) {
         </div>
 
         {!showForm && (
-          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 92, 31, 0.35)' }}>
+          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 69, 0, 0.35)' }}>
             <Plus size={14} strokeWidth={2.5} />새 꿀팁 공유
           </button>
         )}
@@ -1491,7 +1491,7 @@ export function AdminNotice({ user, setCurrentPage, setSelectedNotice }) {
       <PageIntro ko="학원공지 관리" en="Notice Admin" />
       <div className="px-5 space-y-3">
         {!showForm && (
-          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 92, 31, 0.35)' }}>
+          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 69, 0, 0.35)' }}>
             <Plus size={14} strokeWidth={2.5} />새 공지
           </button>
         )}
@@ -1822,7 +1822,7 @@ export function AdminOrders() {
                 background: filter === f.id ? COLORS.primary : COLORS.card,
                 color: filter === f.id ? COLORS.white : COLORS.stone,
                 border: filter === f.id ? 'none' : `1px solid ${COLORS.light}`,
-                boxShadow: filter === f.id ? '0 0 16px rgba(255, 92, 31, 0.3)' : 'none'
+                boxShadow: filter === f.id ? '0 0 16px rgba(255, 69, 0, 0.3)' : 'none'
               }}>{f.label}</button>
           ))}
         </div>
@@ -1933,6 +1933,7 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
   const [trackingCompany, setTrackingCompany] = useState('');
   const [shipping, setShipping] = useState(false);
   const [cancelProcessing, setCancelProcessing] = useState(null);  // order_id 저장
+  const [switchOrder, setSwitchOrder] = useState(null);  // 샵 수령 → 배송으로 바꿀 주문
 
   const isRealAdmin = user?.role === 'admin';
   const orderLines = useOrderLines(orders);
@@ -1972,8 +1973,12 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
   };
 
   // 취소 요청 승인 — nicepay-cancel Edge Function 호출
-  const approveCancel = async (order) => {
-    if (!await confirmDialog(`${order.course_title} 주문(₩${Number(order.amount).toLocaleString()})의 취소를 승인하시겠습니까?\n\n나이스페이 결제 취소 API가 호출되어 즉시 환불 처리됩니다.`)) return;
+  //   direct: 취소 요청 없이 원장님이 바로 취소 (테스트 주문, 전화로 받은 취소 등)
+  const approveCancel = async (order, { direct = false } = {}) => {
+    const question = direct
+      ? `${order.course_title} 주문(₩${Number(order.amount).toLocaleString()})의 결제를 취소하시겠습니까?\n\n구매자 카드로 바로 환불되고 되돌릴 수 없습니다.`
+      : `${order.course_title} 주문(₩${Number(order.amount).toLocaleString()})의 취소를 승인하시겠습니까?\n\n나이스페이 결제 취소 API가 호출되어 즉시 환불 처리됩니다.`;
+    if (!await confirmDialog(question, direct ? { confirmText: '결제 취소', cancelText: '닫기' } : undefined)) return;
     setCancelProcessing(order.order_id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -1991,7 +1996,7 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
         },
         body: JSON.stringify({
           orderId: order.order_id,
-          reason: order.cancel_reason_user || '고객 요청',
+          reason: direct ? '운영자 취소' : (order.cancel_reason_user || '고객 요청'),
         }),
       });
       const result = resp.ok ? await resp.json().catch(() => ({})) : await resp.json().catch(() => ({}));
@@ -2085,6 +2090,19 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
     if (!data || data.length === 0) { toast('수령 처리가 적용되지 않았어요. orders 테이블 권한을 확인해 주세요.'); return; }
     await loadOrders();
     toast('수령 완료로 처리했습니다');
+  };
+
+  // 결제 후 받는 방법 바꾸기 (구매자가 연락해 온 경우)
+  //   배송 → 샵 수령: 적어 둔 주소는 남겨 둔다 (다시 배송으로 바꿀 때 그대로 쓰도록)
+  //   샵 수령 → 배송: 주소를 받아야 해서 입력 화면을 띄운다
+  const switchToPickup = async (order) => {
+    if (!await confirmDialog(`이 주문을 샵에서 받아 가기로 바꿀까요?\n바꾸면 '샵 수령 대기'로 옮겨집니다.`)) return;
+    const { data, error } = await supabase.from('orders').update({ fulfillment: 'pickup' })
+      .eq('order_id', order.order_id).eq('shipping_status', 'pending').select();
+    if (error) { toast('바꾸지 못했습니다: ' + error.message); return; }
+    if (!data || data.length === 0) { toast('바꾸지 못했습니다. 이미 처리된 주문인지 확인해 주세요.'); return; }
+    await loadOrders();
+    toast('샵 수령으로 바꿨습니다');
   };
 
   const formatPrice = (n) => '₩' + Number(n || 0).toLocaleString('ko-KR');
@@ -2283,15 +2301,22 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
                   {isPickup && o.shipping_status === 'pending' && (
                     <button onClick={() => handlePickedUp(o)}
                       className="w-full mt-2 rounded-full py-3 font-heading text-xs flex items-center justify-center gap-2"
-                      style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,92,31,0.35)' }}>
+                      style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,69,0,0.35)' }}>
                       <Check size={14} strokeWidth={2.5} />수령 완료 처리
                     </button>
                   )}
                   {!isPickup && o.shipping_status === 'pending' && (
                     <button onClick={() => openShippingModal(o)}
                       className="w-full mt-2 rounded-full py-3 font-heading text-xs flex items-center justify-center gap-2"
-                      style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,92,31,0.35)' }}>
+                      style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,69,0,0.35)' }}>
                       <Package size={14} strokeWidth={2.5} />발송 처리하기
+                    </button>
+                  )}
+                  {o.shipping_status === 'pending' && (
+                    <button onClick={() => isPickup ? setSwitchOrder(o) : switchToPickup(o)}
+                      className="w-full mt-2 rounded-full py-2.5 font-heading text-xs flex items-center justify-center gap-2"
+                      style={{ background: COLORS.card, color: COLORS.stone, border: `1px solid ${COLORS.light}` }}>
+                      {isPickup ? <><Truck size={13} />배송으로 바꾸기</> : <><ShoppingBag size={13} />샵 수령으로 바꾸기</>}
                     </button>
                   )}
                 </div>
@@ -2316,12 +2341,22 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
                     </button>
                     <button onClick={() => approveCancel(o)} disabled={cancelProcessing === o.order_id}
                       className="flex-1 rounded-full py-2.5 font-heading text-xs flex items-center justify-center gap-1.5"
-                      style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 12px rgba(255,92,31,0.4)' }}>
+                      style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 12px rgba(255,69,0,0.4)' }}>
                       {cancelProcessing === o.order_id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} strokeWidth={2.5} />}
                       승인 (환불)
                     </button>
                   </div>
                 </div>
+              )}
+
+              {/* 원장님 직접 결제 취소 (취소 요청이 없는 주문) */}
+              {isRealAdmin && o.cancel_status !== 'requested' && (
+                <button onClick={() => approveCancel(o, { direct: true })} disabled={cancelProcessing === o.order_id}
+                  className="w-full mt-2 rounded-full py-2.5 font-heading text-xs flex items-center justify-center gap-1.5"
+                  style={{ background: 'transparent', color: COLORS.stone, border: `1px dashed ${COLORS.light}` }}>
+                  {cancelProcessing === o.order_id ? <Loader2 size={12} className="animate-spin" /> : <X size={12} />}
+                  결제 취소 (환불)
+                </button>
               )}
 
               {/* 취소 거절됨 표시 */}
@@ -2404,7 +2439,7 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
             </button>
             <button onClick={handleShip} disabled={shipping}
               className="flex-1 rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2"
-              style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,92,31,0.35)' }}>
+              style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,69,0,0.35)' }}>
               {shipping ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} strokeWidth={2.5} />}
               발송 확정
             </button>
@@ -2412,7 +2447,172 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
         </div>,
         document.body
       )}
+
+      {switchOrder && (
+        <SwitchToDeliveryModal order={switchOrder} onClose={() => setSwitchOrder(null)}
+          onDone={async () => { setSwitchOrder(null); await loadOrders(); toast('배송으로 바꿨습니다. 배송 대기에서 발송 처리해 주세요.'); }} />
+      )}
     </>
+  );
+}
+
+// 샵 수령 → 배송: 주소를 받아서 바꾼다.
+//   주문에 남은 주소가 있으면 그걸, 없으면 구매자의 기본 배송지를 먼저 채워 둔다.
+function SwitchToDeliveryModal({ order, onClose, onDone }) {
+  const [form, setForm] = useState({
+    name: order.shipping_recipient_name || order.buyer_name || '',
+    phone: order.shipping_recipient_phone || order.buyer_phone || '',
+    postal: order.shipping_postal_code || '',
+    addr: order.shipping_address || '',
+    detail: order.shipping_address_detail || '',
+    memo: order.shipping_memo || '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [postcodeOpen, setPostcodeOpen] = useState(false);
+  const postcodeRef = React.useRef(null);
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  useEffect(() => {
+    if (order.shipping_address || !order.user_id) return;
+    supabase.from('profiles').select('ship_name,ship_phone,ship_postal,ship_addr,ship_addr_detail')
+      .eq('id', order.user_id).maybeSingle()
+      .then(({ data }) => {
+        if (!data?.ship_addr) return;
+        setForm(f => f.addr ? f : {
+          ...f, name: data.ship_name || f.name, phone: data.ship_phone || f.phone,
+          postal: data.ship_postal || '', addr: data.ship_addr, detail: data.ship_addr_detail || '',
+        });
+      }, () => {});
+  }, [order]);
+
+  // 우편번호 검색은 결제 화면과 같은 방식 (embed, history 충돌 피하기)
+  const openPostcode = async () => {
+    try {
+      if (typeof window.daum === 'undefined' || !window.daum.Postcode) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('우편번호 API 로드 실패'));
+          document.head.appendChild(script);
+        });
+      }
+      setPostcodeOpen(true);
+    } catch {
+      toast('주소 검색을 열지 못했습니다. 다시 시도해 주세요.');
+    }
+  };
+  useEffect(() => {
+    if (!postcodeOpen) return;
+    let cancelled = false;
+    let tries = 0;
+    const tryEmbed = () => {
+      if (cancelled) return;
+      if (!postcodeRef.current || typeof window.daum === 'undefined' || !window.daum.Postcode) {
+        if (tries++ < 40) setTimeout(tryEmbed, 50);
+        return;
+      }
+      postcodeRef.current.innerHTML = '';
+      new window.daum.Postcode({
+        width: '100%', height: '100%',
+        oncomplete: (d) => {
+          setForm(f => ({ ...f, postal: d.zonecode, addr: d.roadAddress || d.jibunAddress }));
+          setPostcodeOpen(false);
+        },
+      }).embed(postcodeRef.current);
+    };
+    tryEmbed();
+    return () => { cancelled = true; };
+  }, [postcodeOpen]);
+
+  const save = async () => {
+    if (!form.name.trim() || !form.phone.trim()) { toast('받는 분 이름과 연락처를 입력해 주세요.'); return; }
+    if (!form.addr) { toast('주소 검색으로 주소를 넣어 주세요.'); return; }
+    if (!form.detail.trim()) { toast('상세 주소를 입력해 주세요. (동/호수 등)'); return; }
+    setSaving(true);
+    const { data, error } = await supabase.from('orders').update({
+      fulfillment: 'delivery',
+      shipping_recipient_name: form.name.trim(),
+      shipping_recipient_phone: form.phone.trim(),
+      shipping_postal_code: form.postal || null,
+      shipping_address: form.addr,
+      shipping_address_detail: form.detail.trim(),
+      shipping_memo: form.memo.trim() || null,
+    }).eq('order_id', order.order_id).eq('shipping_status', 'pending').select();
+    setSaving(false);
+    if (error) { toast('바꾸지 못했습니다: ' + error.message); return; }
+    if (!data || data.length === 0) { toast('바꾸지 못했습니다. 이미 처리된 주문인지 확인해 주세요.'); return; }
+    onDone();
+  };
+
+  const inputStyle = { background: COLORS.card, color: COLORS.ink, border: `1px solid ${COLORS.light}` };
+  const label = (t) => <label className="font-mono text-[10px] font-bold tracking-widest uppercase" style={{ color: COLORS.stone }}>{t}</label>;
+
+  return createPortal(
+    <div style={{ position: 'fixed', inset: 0, background: COLORS.cream, zIndex: 9999, display: 'flex', flexDirection: 'column' }}>
+      <div style={{
+        flexShrink: 0, padding: '12px 16px', paddingTop: 'max(12px, env(safe-area-inset-top))',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        borderBottom: `1px solid ${COLORS.light}`, background: COLORS.card
+      }}>
+        <h3 style={{ fontSize: 16, fontWeight: 700, color: COLORS.ink, margin: 0, fontFamily: 'Pretendard, sans-serif' }}>배송으로 바꾸기</h3>
+        <button onClick={onClose}
+          style={{ width: 36, height: 36, border: 'none', background: 'transparent', color: COLORS.stone, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <X size={20} />
+        </button>
+      </div>
+
+      <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+        <div className="rounded-lg p-3 mb-4" style={{ background: COLORS.cardElev, border: `1px solid ${COLORS.light}` }}>
+          <p className="font-body text-xs" style={{ color: COLORS.ink }}>{order.course_title}</p>
+          <p className="font-body text-[11px] mt-1" style={{ color: COLORS.stone }}>구매자에게 받은 배송지를 입력해 주세요. 저장하면 '배송 대기'로 옮겨집니다.</p>
+        </div>
+        <div className="space-y-3">
+          <div>{label('받는 분 *')}
+            <input value={form.name} onChange={set('name')} className="w-full font-body text-sm p-3 mt-1 outline-none rounded" style={inputStyle} /></div>
+          <div>{label('연락처 *')}
+            <input value={form.phone} onChange={set('phone')} inputMode="tel" className="w-full font-body text-sm p-3 mt-1 outline-none rounded" style={inputStyle} /></div>
+          <div>{label('주소 *')}
+            <div className="flex gap-2 mt-1">
+              <input value={form.addr ? `${form.postal ? `(${form.postal}) ` : ''}${form.addr}` : ''} readOnly onClick={openPostcode}
+                placeholder="주소 검색을 눌러 주세요" className="flex-1 min-w-0 font-body text-sm p-3 outline-none rounded" style={inputStyle} />
+              <button onClick={openPostcode} className="shrink-0 px-4 rounded font-heading text-xs"
+                style={{ background: COLORS.primary, color: COLORS.white }}>주소 검색</button>
+            </div></div>
+          <div>{label('상세 주소 *')}
+            <input value={form.detail} onChange={set('detail')} placeholder="동/호수 등" className="w-full font-body text-sm p-3 mt-1 outline-none rounded" style={inputStyle} /></div>
+          <div>{label('배송 메모 (선택)')}
+            <input value={form.memo} onChange={set('memo')} className="w-full font-body text-sm p-3 mt-1 outline-none rounded" style={inputStyle} /></div>
+        </div>
+      </div>
+
+      <div style={{
+        flexShrink: 0, padding: 16, paddingBottom: 'max(16px, env(safe-area-inset-bottom))',
+        borderTop: `1px solid ${COLORS.light}`, background: COLORS.card, display: 'flex', gap: 8
+      }}>
+        <button onClick={onClose} disabled={saving} className="flex-1 rounded-full py-3 font-heading text-sm"
+          style={{ background: COLORS.cardElev, color: COLORS.stone, border: `1px solid ${COLORS.light}` }}>취소</button>
+        <button onClick={save} disabled={saving} className="flex-1 rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2"
+          style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,69,0,0.35)' }}>
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} strokeWidth={2.5} />}배송으로 바꾸기
+        </button>
+      </div>
+
+      {postcodeOpen && (
+        <div style={{ position: 'absolute', inset: 0, background: '#fff', display: 'flex', flexDirection: 'column' }}>
+          <div style={{
+            flexShrink: 0, padding: '12px 16px', paddingTop: 'max(12px, env(safe-area-inset-top))',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e5e5e5'
+          }}>
+            <h3 style={{ fontSize: 16, fontWeight: 600, color: '#000', margin: 0 }}>주소 검색</h3>
+            <button onClick={() => setPostcodeOpen(false)}
+              style={{ width: 36, height: 36, border: 'none', background: 'transparent', fontSize: 24, lineHeight: 1, color: '#000', cursor: 'pointer' }}>×</button>
+          </div>
+          <div ref={postcodeRef} style={{ flex: 1, width: '100%', overflow: 'auto' }} />
+        </div>
+      )}
+    </div>,
+    document.body
   );
 }
 
@@ -2731,7 +2931,7 @@ function TeachingPracticeAdmin({ user }) {
               </div>
               <button onClick={() => { setSelectedPresets([]); setShowAddModal(true); }}
                 className="font-heading text-xs px-4 py-2 rounded-full inline-flex items-center gap-1.5"
-                style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,92,31,0.35)' }}>
+                style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,69,0,0.35)' }}>
                 <Plus size={12} strokeWidth={2.5} />연습 시간 추가
               </button>
             </div>
@@ -2878,7 +3078,7 @@ function TeachingPracticeAdmin({ user }) {
             </button>
             <button onClick={addPresetSlots} disabled={adding || selectedPresets.length === 0}
               className="flex-1 rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2 disabled:opacity-40"
-              style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,92,31,0.35)' }}>
+              style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,69,0,0.35)' }}>
               {adding && selectedPresets.length > 0 ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} strokeWidth={2.5} />}
               선택한 시간대 추가{selectedPresets.length > 0 ? ` (${selectedPresets.length})` : ''}
             </button>
@@ -3400,7 +3600,7 @@ export function AdminApprovals({ user }) {
                 <span className="font-mono text-[10px]" style={{ color: COLORS.stone }}>{selected.size}명 선택</span>
                 <button onClick={bulkApprove} disabled={bulkLoading}
                   className="font-heading text-xs px-3 py-2 rounded-full flex items-center gap-1"
-                  style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255, 92, 31, 0.4)' }}>
+                  style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255, 69, 0, 0.4)' }}>
                   {bulkLoading ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} strokeWidth={3} />}
                   일괄 승인
                 </button>
@@ -3449,7 +3649,7 @@ export function AdminApprovals({ user }) {
                 
                 {/* 졸업생 신청 표시 */}
                 {u.is_graduate && u.status === 'pending' && (
-                  <div className="mt-2 p-2 rounded flex items-center gap-2" style={{ background: 'rgba(255,92,31,0.1)', border: `1px solid ${COLORS.primary}` }}>
+                  <div className="mt-2 p-2 rounded flex items-center gap-2" style={{ background: 'rgba(255,69,0,0.1)', border: `1px solid ${COLORS.primary}` }}>
                     <span className="text-base"></span>
                     <p className="font-body text-xs font-semibold" style={{ color: COLORS.primary }}>
                       졸업생이라고 신청했어요!<br/>
@@ -3460,7 +3660,7 @@ export function AdminApprovals({ user }) {
                 
                 {/* 졸업생 표시 (승인 후) */}
                 {u.is_graduate && u.status === 'approved' && (
-                  <div className="mt-2 p-2 rounded flex items-center gap-2" style={{ background: 'rgba(255,92,31,0.08)' }}>
+                  <div className="mt-2 p-2 rounded flex items-center gap-2" style={{ background: 'rgba(255,69,0,0.08)' }}>
                     <span className="text-sm"></span>
                     <p className="font-mono text-[10px] font-bold" style={{ color: COLORS.primary }}>졸업생</p>
                   </div>
@@ -3503,7 +3703,7 @@ export function AdminApprovals({ user }) {
                   <div className="flex gap-2">
                     <button onClick={() => approve(u.id, false)}
                       className="flex-1 font-heading text-xs py-2.5 rounded-full flex items-center justify-center gap-1"
-                      style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255, 92, 31, 0.4)' }}>
+                      style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255, 69, 0, 0.4)' }}>
                       <Check size={12} strokeWidth={3} />일반 승인
                     </button>
                     <button onClick={() => { setRejectingId(u.id); setRejectReason(''); }}
@@ -3710,7 +3910,7 @@ export function AdminStudentDetail({ student, setCurrentPage, canViewRevenue }) 
           <div className="rounded-2xl p-4" style={{ 
             background: COLORS.card, 
             border: `1px solid ${student.role === 'staff' ? COLORS.primary : COLORS.light}`,
-            boxShadow: student.role === 'staff' ? '0 0 16px rgba(255, 92, 31, 0.2)' : 'none'
+            boxShadow: student.role === 'staff' ? '0 0 16px rgba(255, 69, 0, 0.2)' : 'none'
           }}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex-1 min-w-0">
@@ -3736,7 +3936,7 @@ export function AdminStudentDetail({ student, setCurrentPage, canViewRevenue }) 
                   background: student.role === 'staff' ? COLORS.cream : COLORS.primary,
                   color: student.role === 'staff' ? COLORS.deep : COLORS.white,
                   border: student.role === 'staff' ? `1px solid ${COLORS.light}` : 'none',
-                  boxShadow: student.role === 'staff' ? 'none' : '0 0 16px rgba(255, 92, 31, 0.4)'
+                  boxShadow: student.role === 'staff' ? 'none' : '0 0 16px rgba(255, 69, 0, 0.4)'
                 }}>
                 {updating ? <Loader2 size={12} className="animate-spin" /> : <Shield size={12} strokeWidth={2.5} />}
                 {student.role === 'staff' ? '해제' : '임명'}
@@ -3992,14 +4192,14 @@ export function AdminStudents({ setCurrentPage, setSelectedStudent }) {
             style={{ 
               background: COLORS.card, 
               border: `1px solid ${s.role === 'staff' ? COLORS.primary : COLORS.light}`,
-              boxShadow: s.role === 'staff' ? '0 0 16px rgba(255, 92, 31, 0.2)' : 'none'
+              boxShadow: s.role === 'staff' ? '0 0 16px rgba(255, 69, 0, 0.2)' : 'none'
             }}>
             <Avatar user={s} size="md" />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <p className="font-heading text-sm" style={{ color: COLORS.ink }}>{s.name}</p>
                 {s.role === 'staff' && (
-                  <span className="font-mono text-[8px] font-bold tracking-widest uppercase px-1.5 py-0.5 rounded flex items-center gap-0.5" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 8px rgba(255,92,31,0.5)' }}>
+                  <span className="font-mono text-[8px] font-bold tracking-widest uppercase px-1.5 py-0.5 rounded flex items-center gap-0.5" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 8px rgba(255,69,0,0.5)' }}>
                     <Shield size={8} strokeWidth={3} />STAFF
                   </span>
                 )}
@@ -4064,7 +4264,7 @@ export function AdminCases() {
                 background: filter === f ? COLORS.primary : COLORS.card,
                 color: filter === f ? COLORS.white : COLORS.ink,
                 border: `1px solid ${filter === f ? COLORS.primary : COLORS.light}`,
-                boxShadow: filter === f ? '0 0 16px rgba(255, 92, 31, 0.3)' : 'none'
+                boxShadow: filter === f ? '0 0 16px rgba(255, 69, 0, 0.3)' : 'none'
               }}>
               {f}
             </button>
@@ -4092,7 +4292,7 @@ export function AdminCases() {
                   <SkeletonImage src={c.image_urls[0]} alt={c.title} className="w-full h-full" />
                   <span className="absolute top-3 left-3 font-mono text-[9px] font-bold tracking-widest uppercase px-2 py-1 rounded" style={{ background: COLORS.card, color: COLORS.ink }}>{c.category}</span>
                   {c.is_best && (
-                    <span className="absolute top-3 right-3 font-mono text-[9px] font-bold tracking-widest uppercase px-2 py-1 rounded" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 92, 31, 0.35)' }}>★ BEST</span>
+                    <span className="absolute top-3 right-3 font-mono text-[9px] font-bold tracking-widest uppercase px-2 py-1 rounded" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 69, 0, 0.35)' }}>★ BEST</span>
                   )}
                 </div>
               )}
@@ -4319,7 +4519,7 @@ export function AdminLectures({ user }) {
 
         {/* + 새 강의 등록 버튼 */}
         {!showForm && (
-          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 92, 31, 0.35)' }}>
+          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 69, 0, 0.35)' }}>
             <Plus size={14} strokeWidth={2.5} />새 강의 등록
           </button>
         )}
@@ -4402,7 +4602,7 @@ export function AdminLectures({ user }) {
                 <div className="relative aspect-video">
                   <img src={`https://i.ytimg.com/vi/${previewId}/hqdefault.jpg`} alt="썸네일" className="w-full h-full object-cover" />
                   <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.3)' }}>
-                    <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: COLORS.primary, boxShadow: '0 0 20px rgba(255, 92, 31, 0.6)' }}>
+                    <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: COLORS.primary, boxShadow: '0 0 20px rgba(255, 69, 0, 0.6)' }}>
                       <Play size={20} fill={COLORS.white} style={{ color: COLORS.white }} className="ml-1" />
                     </div>
                   </div>
@@ -4427,7 +4627,7 @@ export function AdminLectures({ user }) {
             </label>
 
             {/* 오리엔테이션 영상 지정 */}
-            <label className="flex items-center gap-2 font-body text-xs cursor-pointer p-2 rounded" style={{ color: COLORS.ink, background: 'rgba(255,92,31,0.08)' }}>
+            <label className="flex items-center gap-2 font-body text-xs cursor-pointer p-2 rounded" style={{ color: COLORS.ink, background: 'rgba(255,69,0,0.08)' }}>
               <input type="checkbox" checked={form.is_orientation} onChange={e => setForm({...form, is_orientation: e.target.checked})}
                 className="w-4 h-4 cursor-pointer" style={{ accentColor: COLORS.primary }} />
               <span>오리엔테이션 영상으로 지정 (신규 학생 필수 시청)</span>
@@ -4686,7 +4886,7 @@ export function AdminProducts({ user }) {
 
         {/* + 새 상품 등록 버튼 */}
         {!showForm && (
-          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 92, 31, 0.35)' }}>
+          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 69, 0, 0.35)' }}>
             <Plus size={14} strokeWidth={2.5} />새 상품 등록
           </button>
         )}
@@ -5031,7 +5231,7 @@ export function AdminCourses({ user }) {
         </div>
 
         {!showForm && (
-          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 92, 31, 0.35)' }}>
+          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 69, 0, 0.35)' }}>
             <Plus size={14} strokeWidth={2.5} />새 클래스 등록
           </button>
         )}
@@ -5442,7 +5642,7 @@ export function AdminLibrary({ user }) {
 
         {/* 새 자료 업로드 버튼 */}
         {!showForm && (
-          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 92, 31, 0.35)' }}>
+          <button onClick={() => setShowForm(true)} className="w-full rounded-full py-3 font-heading text-sm flex items-center justify-center gap-2" style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 20px rgba(255, 69, 0, 0.35)' }}>
             <Plus size={14} strokeWidth={2.5} />새 자료 업로드
           </button>
         )}
@@ -5483,7 +5683,7 @@ export function AdminLibrary({ user }) {
                   onDrop={handleDrop}
                   className="mt-2 rounded-xl flex flex-col items-center justify-center cursor-pointer py-10 transition-all"
                   style={{
-                    background: dragOver ? 'rgba(255,92,31,0.1)' : COLORS.cream,
+                    background: dragOver ? 'rgba(255,69,0,0.1)' : COLORS.cream,
                     border: `2px dashed ${dragOver ? COLORS.primary : COLORS.light}`,
                     transform: dragOver ? 'scale(1.02)' : 'scale(1)',
                   }}>
@@ -6383,7 +6583,7 @@ function ApprovalCard({ row, onDecide, onSaveBody, onRevised, defaultOpen = fals
       <button onClick={() => setOpen(v => !v)} className="w-full p-4 flex items-center gap-3 text-left">
         {/* 접힌 상태에서도 시안이 보여야 한다. 아이콘만 있으면 열어보기 전엔 뭔지 모른다. */}
         <div className="w-14 h-14 rounded-xl overflow-hidden flex items-center justify-center shrink-0 relative"
-          style={{ background: COLORS.peach, border: `1px solid rgba(255,92,31,0.25)` }}>
+          style={{ background: COLORS.peach, border: `1px solid rgba(255,69,0,0.25)` }}>
           {media.length === 0 ? (
             <Camera size={17} strokeWidth={1.8} style={{ color: COLORS.primary }} />
           ) : isVideoUrl(media[0]) ? (
@@ -6701,7 +6901,7 @@ function StaffRoster({ data, onPick, now }) {
     <div>
       <button onClick={() => setOpen(v => !v)} className="w-full p-4 flex items-center gap-3 text-left">
         <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-          style={{ background: COLORS.peach, border: `1px solid rgba(255,92,31,0.25)` }}>
+          style={{ background: COLORS.peach, border: `1px solid rgba(255,69,0,0.25)` }}>
           <Users size={16} strokeWidth={1.8} style={{ color: COLORS.primary }} />
         </div>
         <div className="flex-1 min-w-0">
@@ -6898,7 +7098,7 @@ async function copyChatGptPrompt(channel) {
 - 한글은 맞춤법 그대로, 글자가 깨지거나 뭉개지지 않게
 
 [히썹 브랜드]
-- 메인 색은 주황 #FF5C1F, 나머지는 검정과 흰색, 베이지 위주
+- 메인 색은 주황 #FF4500, 나머지는 검정과 흰색, 베이지 위주
 - 굵고 깔끔한 고딕체
 - 로고 자리에 "HSSUP ACADEMY" 문구
 - 깔끔하고 고급스럽게, 과한 장식 없이
@@ -7389,7 +7589,7 @@ function MediaUpload({ userId, approvals = [], row = false, bare = false, onOpen
       {!bare && (
         <button onClick={() => setOpen(v => !v)} className="w-full p-4 flex items-center gap-3 text-left">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: COLORS.peach, border: `1px solid rgba(255,92,31,0.25)` }}>
+            style={{ background: COLORS.peach, border: `1px solid rgba(255,69,0,0.25)` }}>
             <Upload size={16} strokeWidth={1.8} style={{ color: COLORS.primary }} />
           </div>
           <div className="flex-1 min-w-0">
@@ -7666,7 +7866,7 @@ function ContentRequest({ userId, row = false, bare = false }) {
       {!bare && (
         <button onClick={() => setOpen(v => !v)} className="w-full p-4 flex items-center gap-3 text-left">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: COLORS.peach, border: `1px solid rgba(255,92,31,0.25)` }}>
+            style={{ background: COLORS.peach, border: `1px solid rgba(255,69,0,0.25)` }}>
             <Plus size={16} strokeWidth={1.8} style={{ color: COLORS.primary }} />
           </div>
           <div className="flex-1 min-w-0">
@@ -7798,7 +7998,7 @@ function BusinessContext({ userId, row = false, bare = false }) {
       {!bare && (
         <button onClick={() => setOpen(v => !v)} className="w-full p-4 flex items-center gap-3 text-left">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: COLORS.peach, border: `1px solid rgba(255,92,31,0.25)` }}>
+            style={{ background: COLORS.peach, border: `1px solid rgba(255,69,0,0.25)` }}>
             <FileText size={16} strokeWidth={1.8} style={{ color: COLORS.primary }} />
           </div>
           <div className="flex-1 min-w-0">
@@ -8335,7 +8535,7 @@ export function AdminAIOffice({ user }) {
                   <button onClick={() => toggleReport(r.id)}
                     className="w-full p-4 flex items-center gap-3 text-left">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                      style={{ background: COLORS.peach, border: `1px solid rgba(255,92,31,0.25)` }}>
+                      style={{ background: COLORS.peach, border: `1px solid rgba(255,69,0,0.25)` }}>
                       <Icon size={17} strokeWidth={1.8} style={{ color: COLORS.primary }} />
                     </div>
                     <div className="flex-1 min-w-0">
