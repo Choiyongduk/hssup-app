@@ -268,7 +268,7 @@ function DailyCalendar({ month, entries }) {
           const v = byDay[key(d)] || 0;
           const strong = v / max > 0.6;
           return (
-            <div key={i} className="rounded-lg py-1.5" style={{ background: v ? `rgba(255,92,31,${0.12 + 0.6 * v / max})` : COLORS.cardElev }}>
+            <div key={i} className="rounded-lg py-1.5" style={{ background: v ? `rgba(255,69,0,${0.12 + 0.6 * v / max})` : COLORS.cardElev }}>
               <p className="font-body text-[10px]" style={{ color: strong ? COLORS.white : COLORS.stone }}>{d.getDate() === 1 || i === 0 ? `${d.getMonth() + 1}/${d.getDate()}` : d.getDate()}</p>
               <p className="font-mono text-[9px] leading-tight" style={{ color: strong ? COLORS.white : COLORS.ink }}>{v ? Math.round(v / 10000) : ''}</p>
             </div>
