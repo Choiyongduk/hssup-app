@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from './lib/supabase';
+import { INVENTORY_ON } from './lib/features';
 import { updatePassword, authErrorKo } from './lib/password';
 import { toast } from './lib/toast';
 
@@ -627,6 +628,15 @@ export default function HSSUPApp() {
   const payrollItem = canViewRevenue ? [{ id: 'salary', label: '급여 관리', icon: Wallet }]
     : payrollLinked ? [{ id: 'salary', label: '내 업무', icon: Wallet }] : [];
 
+  // 📊 원가 담당(inventory_managers)인지 — 재고 숨김 중에는 이 계정만 '손익표' 메뉴를 본다
+  const [costAccess, setCostAccess] = useState(false);
+  useEffect(() => {
+    if (INVENTORY_ON || profile?.role !== 'staff') { setCostAccess(false); return; }
+    supabase.rpc('inventory_my_access').then(({ data }) => setCostAccess(!!data?.cost), () => setCostAccess(false));
+  }, [profile?.id, profile?.role]);
+  const inventoryItem = INVENTORY_ON ? [{ id: 'admin-inventory', label: '재고 관리', icon: Boxes }]
+    : costAccess ? [{ id: 'admin-inventory', label: '손익표', icon: BarChart3 }] : [];
+
   // 🏅 등급(수강생만 계산; 운영진은 null → 로딩 없이 면제). mark:true → 점수조회 전 오늘 출석 기록
   const studentId = isAdmin ? null : profile?.id;
   const level = useLevel(studentId, { mark: true });
@@ -763,7 +773,7 @@ export default function HSSUPApp() {
       { id: 'admin-approvals', label: '가입 승인', icon: UserCheck },
       ...(canViewRevenue ? [{ id: 'admin-orders', label: '결제 내역', icon: ShoppingBag }] : []),
       { id: 'admin-shipments', label: '주문 관리', icon: Package },
-      { id: 'admin-inventory', label: '재고 관리', icon: Boxes },
+      ...inventoryItem,
       { id: 'admin-students', label: '수강생', icon: UserCheck },
       ...(canViewRevenue ? [{ id: 'admin-ai', label: 'AI 오피스', icon: BarChart3 }] : []),
       ...(canViewRevenue ? payrollItem : []),

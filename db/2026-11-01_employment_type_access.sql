@@ -1,5 +1,6 @@
 -- =============================================================
 -- 👥 직원 구분(정규직/프리랜서) 바꾸기: 원장님 + 원가 담당(inventory_managers) (2026-11-01)
+--   + 급여 관리에서 빼기 칸(payroll_excluded), 임규영님 제외
 --   db/2026-10-28_inventory_v2_access.sql 다음에 실행 (inventory_managers 표가 필요).
 --   원장님은 지금도 직원 관리에서 바꿀 수 있다. 원가 담당 계정은 직원 표 전체를 고칠 수 없으니
 --   구분 한 칸만 바꾸는 함수를 따로 연다.
@@ -37,5 +38,10 @@ begin
   if not found then raise exception '직원을 찾을 수 없습니다'; end if;
 end $$;
 grant execute on function public.payroll_set_employment_type(bigint, text) to authenticated;
+
+-- 급여 관리에서 빼기: 지원사업 등으로 따로 처리하는 직원은 급여 목록과 손익표 인건비에서 뺀다
+alter table public.payroll_employees add column if not exists payroll_excluded boolean not null default false;
+-- 임규영님 (2026-10-31 퇴사, 지원사업으로 따로 처리) — 원장님 요청
+update public.payroll_employees set payroll_excluded = true, updated_at = now() where name = '임규영';
 
 notify pgrst, 'reload schema';

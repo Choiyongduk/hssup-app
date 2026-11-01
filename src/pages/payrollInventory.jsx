@@ -8,6 +8,7 @@ import { won, monthLabel, payPeriod, periodLabel, todayStr, thisMonth } from '..
 import { fetchAll, loadSettings } from '../lib/payrollData';
 import { Card, SectionTitle, MonthNav, Btn, Chips, Field, MoneyInput, Loading, inputCls, inputStyle } from '../components/payrollUi';
 import { Plus, ChevronLeft, Search, Download, AlertTriangle } from 'lucide-react';
+import { INVENTORY_ON } from '../lib/features';
 import { KINDS, INVENTORY_CATEGORIES, UNITS, MOVE_LABEL, ACTIONS, COST_ONLY_ACTIONS, kindLabel, qtyText, isLow, noCost, summarizeCost, loadInventoryAccess } from '../lib/inventory';
 
 // =============================================================
@@ -22,7 +23,8 @@ const ProfitLoss = lazy(() => import('./payrollAdmin').then(m => ({ default: m.P
 export function InventoryPage() {
   return (
     <>
-      <PageIntro ko="재고 관리" en="Inventory" />
+      {/* 재고 숨김 중에는 원가 담당의 손익표 화면 (손익표 + 직원 구분) */}
+      {INVENTORY_ON ? <PageIntro ko="재고 관리" en="Inventory" /> : <PageIntro ko="손익표" en="P&L" />}
       <div className="px-5 pb-10" style={{ wordBreak: 'keep-all' }}><InventoryPanel /></div>
     </>
   );
@@ -32,7 +34,7 @@ export function InventoryPanel({ month: monthProp, setMonth: setMonthProp }) {
   const [ownMonth, setOwnMonth] = useState(thisMonth());
   const month = monthProp || ownMonth, setMonth = setMonthProp || setOwnMonth;
   const [access, setAccess] = useState(null);
-  const [view, setView] = useState('stock');   // stock 재고 / cost 원가, 마진 / pnl 손익표(급여 관리 밖에서만)
+  const [view, setView] = useState(INVENTORY_ON ? 'stock' : 'pnl');   // stock 재고 / cost 원가, 마진 / pnl 손익표(급여 관리 밖에서만)
   const showPnl = !monthProp;   // 급여 관리 안에서는 손익표 탭이 따로 있다
 
   useEffect(() => { loadInventoryAccess().then(setAccess); }, []);
@@ -46,15 +48,19 @@ export function InventoryPanel({ month: monthProp, setMonth: setMonthProp }) {
       </Card>
     );
   }
+  if (!INVENTORY_ON && !access.cost) {
+    return <Card><p className="font-body text-xs text-center py-4" style={{ color: COLORS.muted }}>볼 수 있는 권한이 없는 계정입니다</p></Card>;
+  }
   if (!access.stock) {
     return <Card><p className="font-body text-xs text-center py-4" style={{ color: COLORS.muted }}>재고 관리 권한이 없는 계정입니다</p></Card>;
   }
 
+  const views = [...(INVENTORY_ON ? [['stock', '재고'], ['cost', '원가, 마진']] : []), ...(showPnl ? [['pnl', '손익표'], ['types', '직원 구분']] : [])];
   return (
     <>
       {access.cost && (
-        <div className={`grid ${showPnl ? 'grid-cols-4' : 'grid-cols-2'} gap-1 mb-3 p-1 rounded-xl`} style={{ background: COLORS.cardElev }}>
-          {[['stock', '재고'], ['cost', '원가, 마진'], ...(showPnl ? [['pnl', '손익표'], ['types', '직원 구분']] : [])].map(([id, label]) => (
+        <div className="grid gap-1 mb-3 p-1 rounded-xl" style={{ background: COLORS.cardElev, gridTemplateColumns: `repeat(${views.length}, minmax(0, 1fr))` }}>
+          {views.map(([id, label]) => (
             <button key={id} onClick={() => setView(id)} className="py-2 rounded-lg font-heading text-xs"
               style={{ background: view === id ? COLORS.card : 'transparent', color: view === id ? COLORS.ink : COLORS.stone }}>{label}</button>
           ))}

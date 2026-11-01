@@ -24,6 +24,7 @@ import { ApprovalInbox } from './payrollApproval';
 import { PdfImportPanel } from './payrollPdf';
 import { InventoryPanel } from './payrollInventory';
 import { loadInventoryCost, summarizeCost } from '../lib/inventory';
+import { INVENTORY_ON } from '../lib/features';
 import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Search, Download, Link2, Unlink, FileText, Paperclip, Wallet, Upload } from 'lucide-react';
 
 // =============================================================
@@ -32,7 +33,7 @@ import { ChevronLeft, Plus, Trash2, Pencil, Printer, Check, RotateCcw, Undo2, Se
 const TABS = [
   { id: 'overview', label: '이번 달 현황', short: '현황' },
   { id: 'pnl', label: '손익표', short: '손익' },
-  { id: 'stock', label: '재고, 원가', short: '재고' },
+  ...(INVENTORY_ON ? [{ id: 'stock', label: '재고, 원가', short: '재고' }] : []),
   { id: 'staff', label: '직원 관리', short: '직원' },
   { id: 'leave', label: '결재, 근무', short: '결재' },
   { id: 'docs', label: '서류함', short: '서류' },
@@ -72,7 +73,7 @@ function buildRows(all, month, settings) {
       : calcPay({ employee: emp, month, entries, extras, settings, override: monthRow?.tax_override, leaves });
     const flags = entries.filter(e => entryFlags(e, entries).length).length;
     return { emp, monthRow, entries, extras, leaves, result, flags, status: monthStatus(monthRow) };
-  }).filter(r => inMonth(r.emp, month, r.entries.length || r.extras.length || r.monthRow));
+  }).filter(r => !r.emp.payroll_excluded && inMonth(r.emp, month, r.entries.length || r.extras.length || r.monthRow));
 }
 
 // 주문(앱 결제) 날짜를 한국 날짜로
@@ -697,7 +698,7 @@ export function ProfitLoss({ month, setMonth, settings, readOnly }) {
       supabase.from('payroll_costs').select('month,amount').gte('month', months[0]).lte('month', month),
       supabase.from('payroll_revenues').select('month,amount').gte('month', months[0]).lte('month', month),
       fetchAll(() => supabase.from('orders').select('id,amount,paid_at').eq('status', 'paid').gte('paid_at', from).lte('paid_at', to).order('id')).catch(() => []),
-      fetchAll(() => supabase.from('inventory_moves').select('id,type,amount,moved_on')
+      !INVENTORY_ON ? [] : fetchAll(() => supabase.from('inventory_moves').select('id,type,amount,moved_on')
         .in('type', ['app_sale', 'shop_sale', 'app_return', 'use', 'loss', 'adjust'])
         .gte('moved_on', payPeriod(months[0]).start).lte('moved_on', payPeriod(month).end).order('id')).catch(() => []),
     ]).then(([m, c, r, o, mv]) => {
@@ -945,6 +946,8 @@ function EmployeeForm({ initial, onSave, onCancel }) {
     if (f.probation_end && f.hire_date && f.probation_end < f.hire_date) return toast(`${t.trial} 마지막 날이 ${t.start}보다 빠릅니다`);
     if (!f.work_days.length) return toast('근무 요일을 하나 이상 골라주세요');
     onSave({
+      // 칸이 생기기 전(SQL 실행 전)에는 보내지 않는다
+      ...((initial && 'payroll_excluded' in initial) || f.payroll_excluded ? { payroll_excluded: !!f.payroll_excluded } : {}),
       name: f.name.trim(), title: f.title?.trim() || null, employment_type: f.employment_type,
       base_pay: Number(f.base_pay) || 0, meal_allowance: regular ? Number(f.meal_allowance) || 0 : 0,
       incentive_type: f.incentive_type, incentive_rate: f.incentive_type === 'custom' ? Number(f.incentive_rate) : null,
@@ -1041,6 +1044,7 @@ function EmployeeForm({ initial, onSave, onCancel }) {
       <p className="font-heading text-xs mt-5 mb-2" style={{ color: COLORS.ink }}>앱 계정 연결</p>
       <AccountPicker value={f.user_id} onChange={set('user_id')} suggestName={f.name} />
 
+      <div className="mt-4"><Check2 checked={!!f.payroll_excluded} onChange={set('payroll_excluded')}>급여 관리에서 빼기 (지원사업 등으로 따로 처리하는 직원, 급여 목록과 손익표 인건비에 넣지 않습니다)</Check2></div>
       <Field label="메모 (원장님만 봅니다)" className="mt-4"><textarea value={f.memo || ''} onChange={set('memo')} rows={2} className={inputCls} style={inputStyle} /></Field>
 
       <div className="flex justify-end gap-2 mt-4">
@@ -1249,7 +1253,7 @@ function StaffManager({ user, settings }) {
       <Card>
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-heading text-sm">{e.name} <span className="font-body text-[11px]" style={{ color: COLORS.muted }}>{e.title || ''} / {employeeNo(e)}</span>{ddayTag('수습 종료', e.probation_end)}{ddayTag('계약 만료', e.contract_end)}</p>
+            <p className="font-heading text-sm">{e.name} <span className="font-body text-[11px]" style={{ color: COLORS.muted }}>{e.title || ''} / {employeeNo(e)}</span>{ddayTag('수습 종료', e.probation_end)}{ddayTag('계약 만료', e.contract_end)}{e.payroll_excluded && <span className="font-body text-[10px] ml-1.5 px-1.5 py-0.5 rounded" style={{ background: COLORS.cardElev, color: COLORS.stone }}>급여 제외</span>}</p>
             <p className="font-body text-[11px] mt-0.5" style={{ color: COLORS.stone }}>
               {TYPE_LABEL[e.employment_type]} / {e.employment_type === 'regular' ? '기본급' : '지원금'} {won(e.base_pay)}
               {e.incentive_type === 'custom' ? ` / 인센티브 ${e.incentive_rate}% 고정` : e.incentive_type === 'tier' ? ' / 구간별 인센티브' : ''}

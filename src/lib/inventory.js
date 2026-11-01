@@ -3,6 +3,7 @@
 //   원가는 평균 원가. 손익표의 재료 원가는 "나간 것"의 원가로 잡는다(입고는 비용이 아니라 재고).
 import { supabase } from './supabase';
 import { fetchAll } from './payrollData';
+import { INVENTORY_ON } from './features';
 
 export const KINDS = [
   { id: 'sale', label: '판매 상품', desc: '재료샵에서 파는 상품' },
@@ -43,6 +44,7 @@ export const noCost = (it) => Number(it.stock_qty) > 0 && !Number(it.avg_cost);
 // 손익표용: 급여 기간 안에 나간 재고의 원가.
 //   표가 아직 없으면(SQL 실행 전) null 을 돌려줘서 손익표는 예전처럼 그려진다.
 export async function loadInventoryCost(start, end) {
+  if (!INVENTORY_ON) return null;   // 재고 숨김 중에는 손익표에 재료 원가를 넣지 않는다
   try {
     const rows = await fetchAll(() => supabase.from('inventory_moves')
       .select('id,type,amount,sale_amount,moved_on,item_id')
