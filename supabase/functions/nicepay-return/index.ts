@@ -1,9 +1,21 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // 나이스페이는 returnUrl로 form POST를 보냄 → SPA로 redirect 처리
+// 홈페이지(hssup.co.kr) 주문은 returnUrl 에 ?from=web 을 붙여 보내고, 주문표의 channel 도 'web' 이다.
+//   → 결과를 앱이 아니라 홈페이지의 /order/complete, /order/fail 로 돌려보낸다.
+//   홈페이지 비회원 주문은 user_id 가 없다(주문자 이름, 연락처로만 관리).
 
 Deno.serve(async (req) => {
   const appUrl = Deno.env.get('APP_URL') || 'https://app.hssup.co.kr';
+  // 어디로 돌려보낼지: 처음엔 returnUrl 의 표시로, 주문을 찾은 뒤에는 주문표(channel)로 정한다
+  const query = new URL(req.url).searchParams;
+  let toWeb = query.get('from') === 'web';
+  // 홈페이지는 결제를 시작한 주소(www 유무, 배포 전 미리보기 주소)로 돌아와야 장바구니와 로그인이 이어진다.
+  // 아무 주소로나 보내지 않도록 허용한 주소만 쓴다. (SITE_ORIGINS: 쉼표로 구분, 예) https://hssup-web.vercel.app)
+  const allowedSites = ['https://www.hssup.co.kr', 'https://hssup.co.kr',
+    ...(Deno.env.get('SITE_ORIGINS') || '').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean)];
+  const askedSite = (query.get('site') || '').replace(/\/$/, '');
+  const siteUrl = allowedSites.includes(askedSite) ? askedSite : (Deno.env.get('SITE_URL') || 'https://www.hssup.co.kr');
 
   // CORS preflight 처리
   if (req.method === 'OPTIONS') {
@@ -17,16 +29,16 @@ Deno.serve(async (req) => {
   }
 
   const redirectFail = (msg: string, orderId?: string) => {
-    const url = new URL(`${appUrl}/`);
-    url.searchParams.set('payment', 'fail');
+    const url = toWeb ? new URL(`${siteUrl}/order/fail`) : new URL(`${appUrl}/`);
+    if (!toWeb) url.searchParams.set('payment', 'fail');
     url.searchParams.set('error', msg);
     if (orderId) url.searchParams.set('orderId', orderId);
     return Response.redirect(url.toString(), 303);
   };
 
   const redirectSuccess = (orderId: string) => {
-    const url = new URL(`${appUrl}/`);
-    url.searchParams.set('payment', 'success');
+    const url = toWeb ? new URL(`${siteUrl}/order/complete`) : new URL(`${appUrl}/`);
+    if (!toWeb) url.searchParams.set('payment', 'success');
     url.searchParams.set('orderId', orderId);
     return Response.redirect(url.toString(), 303);
   };
@@ -74,6 +86,8 @@ Deno.serve(async (req) => {
     if (orderError || !order) {
       return redirectFail('주문을 찾을 수 없습니다', orderId);
     }
+    if (order.channel === 'web') toWeb = true;
+    const isWeb = order.channel === 'web';
 
     // 🔒 중복 결제 방지
     if (order.status === 'paid') {
@@ -217,9 +231,10 @@ Deno.serve(async (req) => {
       if (admins && admins.length > 0) {
         const isProduct = order.item_type === "product";
         const itemLabel = isProduct ? "재료" : "클래스";
-        const title = `💳 새 ${itemLabel} 결제 ₩${Number(realPrice).toLocaleString()}`;
+        const where = isWeb ? "홈페이지 " : "";
+        const title = `💳 새 ${where}${itemLabel} 결제 ₩${Number(realPrice).toLocaleString()}`;
 
-        let pushBody = `${order.course_title} · ${order.buyer_name}`;
+        let pushBody = `${order.course_title} · ${order.buyer_name}${order.user_id ? "" : " (비회원)"}`;
         if (isProduct) {
           pushBody += `\n📦 받는분: ${order.shipping_recipient_name || "-"}`;
         }
@@ -250,9 +265,9 @@ Deno.serve(async (req) => {
     }
 
     // ============================================================
-    // 🆕 학생 본인에게 결제 완료 푸시 (PWA로 돌아가도록 유도)
+    // 🆕 학생 본인에게 결제 완료 푸시 (PWA로 돌아가도록 유도) — 비회원 주문은 받을 사람이 없어 건너뜀
     // ============================================================
-    try {
+    if (order.user_id) try {
       const isProductForUser = order.item_type === "product";
       await fetch(`${supabaseUrl}/functions/v1/send-push`, {
         method: "POST",
@@ -291,8 +306,8 @@ Deno.serve(async (req) => {
         }
       }
 
-      // 🛒 장바구니 결제 성공 → 해당 상품들 카트에서 제거
-      if (lines && lines.length > 0) {
+      // 🛒 장바구니 결제 성공 → 해당 상품들 카트에서 제거 (비회원은 DB 장바구니가 없다)
+      if (order.user_id && lines && lines.length > 0) {
         const productIds = lines.map((l) => l.product_id).filter(Boolean);
         if (productIds.length > 0) {
           await supabase

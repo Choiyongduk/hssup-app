@@ -103,6 +103,7 @@ const TipDetailPage = lazyStudent('TipDetailPage');
 const PracticeBookingPage = lazyStudent('PracticeBookingPage');
 const MedicalWastePage = lazy(() => import('./pages/medicalWaste').then(m => ({ default: m.MedicalWastePage })));
 const AdminWasteShops = lazy(() => import('./pages/medicalWaste').then(m => ({ default: m.AdminWasteShops })));
+const AdminSiteInquiries = lazy(() => import('./pages/siteInquiries').then(m => ({ default: m.AdminSiteInquiries })));
 const NotificationsPage = lazy(() => import('./pages/notifications').then(m => ({ default: m.NotificationsPage })));
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useUnreadCount, useCartCount, resolveAppUrl } from './lib/inbox';
@@ -675,7 +676,7 @@ export default function HSSUPApp() {
       'admin-approvals', 'admin-orders', 'admin-shipments', 'admin-students', 'admin-qna',
       'admin-notice', 'admin-cases', 'admin-lectures', 'admin-products',
       'admin-library', 'admin-courses', 'admin-improvements', 'admin-trends', 'admin-ai',
-      'trends', 'tips', 'admin-tips', 'medical-waste', 'admin-waste', 'notifications'
+      'trends', 'tips', 'admin-tips', 'medical-waste', 'admin-waste', 'notifications', 'admin-inquiries'
     ];
     if (SAVABLE_PAGES.includes(currentPage)) {
       sessionStorage.setItem('hssup_last_page', currentPage);
@@ -786,6 +787,7 @@ export default function HSSUPApp() {
       { id: 'admin-approvals', label: '가입 승인', icon: UserCheck },
       ...(canViewRevenue ? [{ id: 'admin-orders', label: '결제 내역', icon: ShoppingBag }] : []),
       { id: 'admin-shipments', label: '주문 관리', icon: Package },
+      { id: 'admin-inquiries', label: '홈페이지 상담 요청', icon: MessageCircle },
       { id: 'admin-students', label: '수강생', icon: UserCheck },
       ...(canViewRevenue ? [{ id: 'admin-ai', label: 'AI 오피스', icon: BarChart3 }] : []),
     ]},
@@ -2171,6 +2173,7 @@ function PageContent({ currentPage, setCurrentPage, openUrl, selectedNotice, set
   if (currentPage === 'admin-improvements') return <AdminImprovements user={user} />;
   if (currentPage === 'medical-waste') return <MedicalWastePage user={user} />;
   if (isAdmin && currentPage === 'admin-waste') return <AdminWasteShops />;
+  if (isAdmin && currentPage === 'admin-inquiries') return <AdminSiteInquiries />;
   return <HomePage user={user} setCurrentPage={setCurrentPage} setSelectedNotice={setSelectedNotice} setSelectedPost={setSelectedPost} setSelectedQna={setSelectedQna} setSelectedTrend={setSelectedTrend} setSelectedTip={setSelectedTip} setSelectedProduct={setSelectedProduct} setSelectedLecture={setSelectedLecture} />;
 }
  

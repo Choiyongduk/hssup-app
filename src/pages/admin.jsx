@@ -337,10 +337,11 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
         supabase.from('practice_bookings').select('id, slot:slot_id!inner(slot_date)', head).eq('status', 'booked').eq('slot.slot_date', today),
         supabase.from('practice_personal_bookings').select('id', head).eq('status', 'booked').eq('practice_date', today),
         supabase.from('waste_shops').select('id', head).eq('status', 'pending'),
+        supabase.from('site_inquiries').select('id', head).eq('status', 'new'),
       ]);
       // 권한이 없거나 표가 없는 항목은 0으로 (그 줄만 안 보인다)
-      const [approvals, shipping, pickup, cancels, qna, improvements, teaching, personal, waste] = results.map(r => (r.error ? 0 : r.count || 0));
-      setTodo({ approvals, shipping, pickup, cancels, qna, improvements, practice: teaching + personal, waste });
+      const [approvals, shipping, pickup, cancels, qna, improvements, teaching, personal, waste, inquiries] = results.map(r => (r.error ? 0 : r.count || 0));
+      setTodo({ approvals, shipping, pickup, cancels, qna, improvements, practice: teaching + personal, waste, inquiries });
     };
     loadTodo();
   }, []);
@@ -352,6 +353,7 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
   };
   const todoItems = !todo ? [] : [
     { key: 'approvals', label: '가입 승인 기다리는 회원', count: todo.approvals, unit: '명', icon: UserPlus, go: () => setCurrentPage('admin-approvals') },
+    { key: 'inquiries', label: '홈페이지 상담 요청', count: todo.inquiries, unit: '건', icon: MessageCircle, go: () => setCurrentPage('admin-inquiries') },
     { key: 'shipping', label: '보내야 할 재료 주문', count: todo.shipping, unit: '건', icon: Truck, go: () => goOrders('product-pending') },
     { key: 'pickup', label: '샵에서 받아 갈 주문', count: todo.pickup, unit: '건', icon: ShoppingBag, go: () => goOrders('pickup-pending') },
     ...(canViewRevenue ? [{ key: 'cancels', label: '주문 취소 요청', count: todo.cancels, unit: '건', icon: AlertCircle, go: () => goOrders('cancel-requested') }] : []),
@@ -1889,7 +1891,10 @@ export function AdminOrders() {
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <Avatar user={o.profiles || { name: o.buyer_name }} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-heading text-sm truncate" style={{ color: COLORS.ink }}>{o.profiles?.name || o.buyer_name || '익명'}</p>
+                  <p className="font-heading text-sm truncate" style={{ color: COLORS.ink }}>
+                    {o.profiles?.name || o.buyer_name || '익명'}
+                    {o.channel === 'web' && <span className="font-mono text-[9px] font-bold ml-1.5 px-1.5 py-0.5 rounded align-middle" style={{ background: COLORS.peach, color: COLORS.deep }}>홈페이지{o.user_id ? '' : ' 비회원'}</span>}
+                  </p>
                   <p className="font-mono text-[10px] truncate" style={{ color: COLORS.stone }}>{o.profiles?.email || o.buyer_email || ''}</p>
                 </div>
               </div>
@@ -2254,6 +2259,7 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
                 <span className="font-mono text-[9px] font-bold tracking-widest uppercase px-2 py-1 rounded inline-flex items-center gap-1"
                   style={{ background: COLORS.peach, color: COLORS.deep }}>
                   {isProduct ? <><Package size={10} />재료</> : <><BookOpen size={10} />클래스</>}
+                  {o.channel === 'web' && <span className="ml-1">· 홈페이지{o.user_id ? '' : ' 비회원'}</span>}
                 </span>
                 {isProduct && (
                   <span className="font-mono text-[9px] font-bold tracking-widest uppercase px-2 py-1 rounded"
@@ -4893,7 +4899,7 @@ export function AdminProducts({ user }) {
   const [filter, setFilter] = useState('전체');
   const [form, setForm] = useState({
     name: '', brand: '', category: '색소', price: '', original_price: '',
-    stock: 0, badge: '', description: '', is_active: true,
+    stock: 0, badge: '', description: '', is_active: true, web_sale: true,
     image_urls: [], imageFiles: [], imagePreviews: [],
   });
 
@@ -4914,7 +4920,7 @@ export function AdminProducts({ user }) {
     form.imagePreviews?.forEach(p => URL.revokeObjectURL(p));
     setForm({
       name: '', brand: '', category: '색소', price: '', original_price: '',
-      stock: 0, badge: '', description: '', is_active: true,
+      stock: 0, badge: '', description: '', is_active: true, web_sale: true,
       image_urls: [], imageFiles: [], imagePreviews: [],
     });
     setEditingId(null);
@@ -4932,6 +4938,7 @@ export function AdminProducts({ user }) {
       badge: product.badge || '',
       description: product.description || '',
       is_active: product.is_active !== false,
+      web_sale: product.web_sale !== false,
       image_urls: getRowImages(product),
       imageFiles: [],
       imagePreviews: [],
@@ -4966,6 +4973,7 @@ export function AdminProducts({ user }) {
         image_urls: imageUrls,
         image_url: imageUrls[0] || null,
         is_active: form.is_active,
+        web_sale: form.web_sale,
       };
 
       if (editingId) {
@@ -5154,6 +5162,11 @@ export function AdminProducts({ user }) {
                 className="w-4 h-4 cursor-pointer" style={{ accentColor: COLORS.primary }} />
               <span>판매 활성화 (체크 해제하면 학생에게 안 보임)</span>
             </label>
+            <label className="flex items-center gap-2 font-body text-xs cursor-pointer" style={{ color: COLORS.ink }}>
+              <input type="checkbox" checked={form.web_sale} onChange={e => setForm({...form, web_sale: e.target.checked})}
+                className="w-4 h-4 cursor-pointer" style={{ accentColor: COLORS.primary }} />
+              <span>홈페이지(hssup.co.kr)에서도 판매 (비회원도 구매 가능)</span>
+            </label>
 
             {/* 저장 버튼 */}
             <button onClick={submit} disabled={loading || uploading}
@@ -5213,6 +5226,7 @@ export function AdminProducts({ user }) {
               <p className="font-display text-sm mt-1 tracking-tight" style={{ color: COLORS.ink }}>
                 {p.price?.toLocaleString()}<span className="font-body text-[10px]" style={{ color: COLORS.stone }}>원</span>
                 <span className="font-mono text-[10px] ml-2" style={{ color: COLORS.stone }}>재고 {p.stock || 0}</span>
+                {p.web_sale === false && <span className="font-mono text-[9px] ml-2 px-1.5 py-0.5 rounded" style={{ background: COLORS.cardElev, color: COLORS.stone }}>홈페이지 숨김</span>}
               </p>
               <div onClick={e => e.stopPropagation()} className="flex gap-1 mt-2">
                 <button onClick={() => toggleActive(p)}
