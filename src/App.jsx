@@ -635,7 +635,17 @@ export default function HSSUPApp() {
   };
  
   const isAdmin = profile?.role === 'admin' || profile?.role === 'staff';
-  const canViewRevenue = profile?.role === 'admin';
+  // 매출은 원장님 + 원장님이 허락한 사람(DB sales_viewers)만. 운영진은 기본적으로 못 본다.
+  const [salesViewer, setSalesViewer] = useState({ id: null, ok: false });
+  useEffect(() => {
+    if (profile?.role !== 'staff' || !profile?.id) return;
+    let alive = true;
+    supabase.rpc('can_view_sales').then(({ data, error }) => {
+      if (alive) setSalesViewer({ id: profile.id, ok: !error && data === true });
+    });
+    return () => { alive = false; };
+  }, [profile?.role, profile?.id]);
+  const canViewRevenue = profile?.role === 'admin' || (profile?.role === 'staff' && salesViewer.id === profile.id && salesViewer.ok);
 
   // 🏅 등급(수강생만 계산; 운영진은 null → 로딩 없이 면제). mark:true → 점수조회 전 오늘 출석 기록
   const studentId = isAdmin ? null : profile?.id;
