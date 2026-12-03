@@ -6,7 +6,7 @@
 //  → 홈페이지가 이 함수로 '한 번 쓰는 로그인 표'를 받아 앱 주소에 붙여 연다.
 //    앱은 그 표로 같은 계정의 새 로그인을 만든다 (홈페이지 로그인과 따로 → 서로 끊기지 않는다).
 //
-//  - 원장님·운영진(admin/staff)만. 호출한 본인 계정의 표만 만든다 (다른 사람 것은 못 만든다).
+//  - 원장님·운영진(admin/staff) 또는 급여 직원으로 연결된 계정만. 호출한 본인 계정의 표만 만든다 (다른 사람 것은 못 만든다).
 //  - 표는 한 번만 쓸 수 있고 Supabase 로그인 링크와 같은 시간(기본 1시간) 뒤 만료된다.
 //  - 메일은 보내지 않는다 (generateLink 는 링크만 만든다).
 //
@@ -40,7 +40,13 @@ Deno.serve(async (req) => {
 
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: profile } = await admin.from('profiles').select('role, status').eq('id', user.id).maybeSingle();
-    if (!profile || !['admin', 'staff'].includes(profile.role)) return json({ error: '원장님·운영진만 쓸 수 있어요' }, 403);
+    let allowed = !!profile && ['admin', 'staff'].includes(profile.role);
+    if (!allowed) {
+      // 급여 직원 (홈페이지 머리글의 '내 업무') — 운영진이 아니어도 본인 급여 화면은 열 수 있어야 한다
+      const { data: emp } = await admin.from('payroll_employees').select('id').eq('user_id', user.id).maybeSingle();
+      allowed = !!emp;
+    }
+    if (!allowed) return json({ error: '원장님·운영진·급여 직원만 쓸 수 있어요' }, 403);
 
     const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email: user.email });
     if (error || !data?.properties?.hashed_token) return json({ error: '로그인 표를 만들지 못했습니다' }, 500);
