@@ -110,10 +110,41 @@ th,td{padding:7px 6px;border-bottom:1px solid #ddd;font-size:13px;text-align:lef
 function openPrint(title, body) {
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}</style></head><body>${body}
 <script>window.onload=function(){window.print()}</script></body></html>`;
-  const w = window.open('', '_blank');
-  if (!w) return toast('팝업이 막혀 있습니다. 브라우저에서 팝업을 허용해주세요');
-  w.document.write(html);
-  w.document.close();
+  // 보던 화면 위에서 바로 인쇄한다 (새 창으로 열면 인쇄를 취소하고 돌아왔을 때 보던 화면이 처음으로 돌아갔다)
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(frame);
+  // 인쇄 창이 닫힌 뒤 지운다 (휴대폰 브라우저는 print() 가 바로 돌아오므로 afterprint 를 기다리고, 못 받으면 1분 뒤)
+  let removed = false;
+  const remove = () => { if (!removed) { removed = true; frame.remove(); } };
+  const cleanup = () => {
+    frame.contentWindow?.addEventListener('afterprint', () => setTimeout(remove, 500));
+    setTimeout(remove, 60000);
+  };
+  try {
+    const doc = frame.contentWindow.document;
+    doc.open();
+    doc.write(html.replace('<script>window.onload=function(){window.print()}</script>', ''));
+    doc.close();
+    const go = () => {
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } finally {
+        cleanup();
+      }
+    };
+    // 글꼴·표가 그려진 다음 인쇄
+    if (doc.readyState === 'complete') setTimeout(go, 50); else frame.onload = () => setTimeout(go, 50);
+  } catch {
+    frame.remove();
+    // 인쇄 틀을 못 쓰는 브라우저면 예전처럼 새 창으로
+    const w = window.open('', '_blank');
+    if (!w) return toast('팝업이 막혀 있습니다. 브라우저에서 팝업을 허용해주세요');
+    w.document.write(html);
+    w.document.close();
+  }
 }
 
 // 임금명세서 (근로기준법 제48조 제2항): 식별 정보, 지급일, 항목별 금액과 계산 방법, 공제 내역과 합계, 근로일수와 시간

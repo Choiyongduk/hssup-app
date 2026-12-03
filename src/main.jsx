@@ -4,21 +4,40 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.jsx'
 import { ErrorBoundary, reloadOnceForNewVersion } from './components/ErrorBoundary.jsx'
+import { supabase } from './lib/supabase'
 
 // 새 버전이 올라간 뒤 예전 화면에서 다른 메뉴를 열면 예전 파일 조각을 못 찾는다 → 한 번 새로고침해서 새 버전을 받는다
 window.addEventListener('vite:preloadError', (event) => {
   if (reloadOnceForNewVersion()) event.preventDefault();
 })
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <ErrorBoundary full>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </ErrorBoundary>
-  </StrictMode>,
-)
+// 홈페이지 관리자에서 넘어온 경우(?handoff=…): 그 계정으로 로그인한 뒤 화면을 그린다.
+//   같은 브라우저 앱에 다른 사람이 로그인해 있어도 홈페이지에서 누른 사람으로 바뀐다. (app-handoff 함수)
+async function applyHandoff() {
+  const url = new URL(window.location.href)
+  const token = url.searchParams.get('handoff')
+  if (!token) return
+  url.searchParams.delete('handoff')
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  try {
+    const { error } = await supabase.auth.verifyOtp({ token_hash: token, type: 'magiclink' })
+    if (error) console.warn('handoff failed:', error.message)
+  } catch (e) {
+    console.warn('handoff failed:', e)
+  }
+}
+
+applyHandoff().finally(() => {
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <ErrorBoundary full>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+})
 
 // Service Worker 등록 (PWA) — 개발 서버(HMR)와 충돌하므로 프로덕션 빌드에서만 등록
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
