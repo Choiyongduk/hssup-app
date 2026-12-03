@@ -23,11 +23,32 @@ const InventoryPanel = lazy(() => import('./payrollInventory').then(m => ({ defa
 // 💰 PayrollPage — /salary
 //   원장님(admin) → 급여 관리 / 직원으로 연결된 계정 → 내 업무(급여, 결재, 서류, 내 기록) / 그 외 → 안내
 // =============================================================
-export function PayrollPage({ user }) {
-  if (user?.role === 'admin') {
-    return <Suspense fallback={<Loading />}><AdminPayroll user={user} /></Suspense>;
-  }
-  return <MyPayroll user={user} />;
+//   canManage: 원장님 + 매출 보기 권한자(최용덕). DB 도 payroll_is_owner() = can_view_sales() 로 같다.
+//   관리자이면서 직원으로도 연결된 사람은 '급여 관리 / 내 업무'를 오갈 수 있다.
+export function PayrollPage({ user, canManage }) {
+  const manager = canManage ?? user?.role === 'admin';
+  const [view, setView] = useState('manage');
+  const [linked, setLinked] = useState(false);
+  useEffect(() => {
+    if (!manager || !user?.id) return;
+    supabase.from('payroll_employees').select('id').eq('user_id', user.id).maybeSingle().then(({ data }) => setLinked(!!data));
+  }, [manager, user?.id]);
+  const body = manager && view === 'manage'
+    ? <Suspense fallback={<Loading />}><AdminPayroll user={user} /></Suspense>
+    : <MyPayroll user={user} />;
+  return (
+    <div className="payroll-wide md:max-w-6xl md:mx-auto">
+      {manager && linked && (
+        <div className="px-5 pt-3 flex gap-1.5">
+          {[['manage', '급여 관리'], ['mine', '내 업무']].map(([k, l]) => (
+            <button key={k} onClick={() => setView(k)} className="px-3.5 py-1.5 rounded-full font-heading text-xs"
+              style={{ background: view === k ? COLORS.ink : COLORS.cardElev, color: view === k ? COLORS.white : COLORS.stone }}>{l}</button>
+          ))}
+        </div>
+      )}
+      {body}
+    </div>
+  );
 }
 
 function MyPayroll({ user }) {

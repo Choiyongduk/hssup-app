@@ -9,10 +9,11 @@ import { notifyAdminsOfStaffActivity, notifyEveryone, notifyUsers } from '../lib
 import { useDraft } from '../hooks';
 import { PRACTICE_PRESETS, DEFAULT_PRACTICE_SETTINGS, isClosedDay, loadPracticeCalendar } from '../lib/practice';
 import { PROMPT_GROUPS } from '../lib/chatgptPrompts';
+import { CARRIER_PRESETS } from '../lib/shipping';
 import {
   MultiImageField, SkeletonImage, Avatar, LevelCard, PageIntro, Pagination,
 } from '../components/common';
-import { Bell, BookOpen, MessageCircle, FolderOpen, Sparkles, ShoppingBag, PlayCircle, Users, BarChart3, FileText, ChevronRight, Clock, Check, Plus, Edit3, Play, Upload, Trash2, ChevronLeft, Shield, UserCheck, UserPlus, CreditCard, AlertCircle, Camera, ArrowUpRight, Loader2, X, Search, Package, Truck, Mic, Paperclip, Copy, Palette, Wallet } from 'lucide-react';
+import { Bell, BookOpen, MessageCircle, FolderOpen, Sparkles, ShoppingBag, PlayCircle, Users, BarChart3, FileText, ChevronRight, Clock, Check, Plus, Edit3, Play, Upload, Trash2, ChevronLeft, Shield, UserCheck, UserPlus, CreditCard, AlertCircle, Camera, ArrowUpRight, Loader2, X, Search, Package, Truck, Mic, Paperclip, Copy, Palette, ChevronDown, Wallet } from 'lucide-react';
 
 export function AdminImprovements({ user }) {
   const [items, setItems] = useState([]);
@@ -66,14 +67,15 @@ export function AdminImprovements({ user }) {
     } else {
       // 알림은 실패해도 답변 자체는 완료되도록 try/catch로 격리
       try {
-        await supabase.from('notifications').insert({
-          user_id: item.user_id,
-          type: 'improvement_reply',
-          title: '개선 제안에 답변이 등록되었어요',
-          message: reply.substring(0, 50) + (reply.length > 50 ? '...' : ''),
-          link_type: 'improvements',
-          is_read: false
-        });
+        // 제안한 회원에게 알림 (예전에는 아무도 읽지 않는 표에만 적혀서 본인에게 가지 않았다)
+        if (item.user_id && item.user_id !== user.id) {
+          notifyUsers({
+            title: '개선 제안에 답변이 등록되었습니다',
+            body: reply.trim().substring(0, 80),
+            url: '/improvements',
+            userIds: item.user_id,
+          });
+        }
         await notifyAdminsOfStaffActivity(user, `개선 제안 답변`, reply.substring(0, 60));
       } catch (e) { console.error('알림 발송 실패:', e); }
 
@@ -329,6 +331,50 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
     load();
   }, []);
 
+  // ✅ 오늘 할 일 — 메뉴를 하나씩 열어 보지 않아도 기다리는 일이 한눈에 보이게
+  const [todo, setTodo] = useState(null);
+  useEffect(() => {
+    const loadTodo = async () => {
+      const head = { count: 'exact', head: true };
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const paidProduct = () => supabase.from('orders').select('id', head).eq('status', 'paid').eq('item_type', 'product').eq('shipping_status', 'pending');
+      const results = await Promise.all([
+        supabase.from('profiles').select('id', head).eq('status', 'pending'),
+        paidProduct().eq('fulfillment', 'delivery'),
+        paidProduct().eq('fulfillment', 'pickup'),
+        supabase.from('orders').select('id', head).eq('status', 'paid').eq('cancel_status', 'requested'),
+        supabase.from('questions').select('id', head).eq('status', 'pending'),
+        supabase.from('improvements').select('id', head).eq('status', 'pending'),
+        supabase.from('practice_bookings').select('id, slot:slot_id!inner(slot_date)', head).eq('status', 'booked').eq('slot.slot_date', today),
+        supabase.from('practice_personal_bookings').select('id', head).eq('status', 'booked').eq('practice_date', today),
+        supabase.from('waste_shops').select('id', head).eq('status', 'pending'),
+        supabase.from('site_inquiries').select('id', head).eq('status', 'new'),
+      ]);
+      // 권한이 없거나 표가 없는 항목은 0으로 (그 줄만 안 보인다)
+      const [approvals, shipping, pickup, cancels, qna, improvements, teaching, personal, waste, inquiries] = results.map(r => (r.error ? 0 : r.count || 0));
+      setTodo({ approvals, shipping, pickup, cancels, qna, improvements, practice: teaching + personal, waste, inquiries });
+    };
+    loadTodo();
+  }, []);
+
+  // 주문 관리는 들어갈 때 볼 탭을 미리 정해 준다 (샵 수령 대기, 취소 요청)
+  const goOrders = (filter) => {
+    try { sessionStorage.setItem('hssup_orders_filter', filter); } catch (e) { /* 무시 */ }
+    setCurrentPage('admin-shipments');
+  };
+  const todoItems = !todo ? [] : [
+    { key: 'approvals', label: '가입 승인 기다리는 회원', count: todo.approvals, unit: '명', icon: UserPlus, go: () => setCurrentPage('admin-approvals') },
+    { key: 'inquiries', label: '홈페이지 상담 요청', count: todo.inquiries, unit: '건', icon: MessageCircle, go: () => setCurrentPage('admin-inquiries') },
+    { key: 'shipping', label: '보내야 할 재료 주문', count: todo.shipping, unit: '건', icon: Truck, go: () => goOrders('product-pending') },
+    { key: 'pickup', label: '샵에서 받아 갈 주문', count: todo.pickup, unit: '건', icon: ShoppingBag, go: () => goOrders('pickup-pending') },
+    ...(canViewRevenue ? [{ key: 'cancels', label: '주문 취소 요청', count: todo.cancels, unit: '건', icon: AlertCircle, go: () => goOrders('cancel-requested') }] : []),
+    { key: 'qna', label: '답변 기다리는 질문', count: todo.qna, unit: '건', icon: MessageCircle, go: () => setCurrentPage('admin-qna') },
+    { key: 'improvements', label: '답변 기다리는 개선 제안', count: todo.improvements, unit: '건', icon: Edit3, go: () => setCurrentPage('admin-improvements') },
+    { key: 'practice', label: '오늘 연습 예약', count: todo.practice, unit: '명', icon: Clock, go: () => setCurrentPage('practice-admin') },
+    { key: 'waste', label: '새 의료폐기물 수거 신청', count: todo.waste, unit: '건', icon: FileText, go: () => setCurrentPage('admin-waste') },
+  ].filter(item => item.count > 0);
+
   useEffect(() => {
     const loadUpdates = async () => {
       const since = new Date(Date.now() - newDays * 24 * 60 * 60 * 1000).toISOString();
@@ -492,20 +538,34 @@ export function AdminDashboard({ setCurrentPage, canViewRevenue }) {
         </section>
       )}
 
-      {/* 답변 대기 Q&A 알림 */}
-      {stats.pendingQna > 0 && (
+      {/* 오늘 할 일 — 기다리는 일만 모아서 보여 준다 (가입 승인, 배송, 샵 수령, 취소 요청, 질문, 개선 제안, 오늘 예약, 폐기물 신청) */}
+      {todo && (
         <section className="px-5 mb-3">
-          <button onClick={() => setCurrentPage('admin-qna')} className="w-full rounded-2xl p-4 text-left flex items-center gap-3 transition-transform active:scale-[0.98]" 
-            style={{ background: COLORS.cardElev, border: `1px solid ${COLORS.primary}` }}>
-            <div className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 glow-primary" style={{ background: COLORS.primary }}>
-              <MessageCircle size={20} style={{ color: COLORS.white }} strokeWidth={2.5} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-mono text-[10px] font-bold tracking-widest uppercase" style={{ color: COLORS.primary }}>━━ Today's Mission</p>
-              <p className="font-heading text-base mt-0.5" style={{ color: COLORS.ink }}>답변 기다리는 질문 {stats.pendingQna}건</p>
-            </div>
-            <ChevronRight size={20} style={{ color: COLORS.primary }} />
-          </button>
+          <div className="flex items-center justify-between mb-2 px-1">
+            <p className="font-mono text-[10px] font-bold tracking-[0.25em] uppercase" style={{ color: COLORS.primary }}>━━ 오늘 할 일</p>
+            {todoItems.length > 0 && <span className="font-mono text-[9px]" style={{ color: COLORS.stone }}>누르면 바로 이동</span>}
+          </div>
+          <div className="rounded-2xl overflow-hidden" style={{ background: COLORS.card, border: `1px solid ${todoItems.length > 0 ? COLORS.primary : COLORS.light}` }}>
+            {todoItems.length === 0 ? (
+              <p className="font-body text-xs text-center py-5" style={{ color: COLORS.stone }}>지금 기다리는 일이 없습니다</p>
+            ) : todoItems.map((item, i) => {
+              const Icon = item.icon;
+              return (
+                <button key={item.key} onClick={item.go}
+                  className="w-full text-left flex items-center gap-3 px-4 py-3 transition-transform active:scale-[0.98]"
+                  style={{ borderTop: i !== 0 ? `1px solid ${COLORS.light}` : 'none' }}>
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(255,69,0,0.1)' }}>
+                    <Icon size={16} style={{ color: COLORS.primary }} strokeWidth={2} />
+                  </div>
+                  <p className="font-body text-sm flex-1 min-w-0 truncate" style={{ color: COLORS.ink }}>{item.label}</p>
+                  <p className="font-display text-lg tracking-tight shrink-0" style={{ color: COLORS.primary }}>
+                    {item.count}<span className="font-body text-[11px] font-medium ml-0.5" style={{ color: COLORS.stone }}>{item.unit}</span>
+                  </p>
+                  <ChevronRight size={14} className="shrink-0" style={{ color: COLORS.stone }} />
+                </button>
+              );
+            })}
+          </div>
         </section>
       )}
 
@@ -1847,7 +1907,10 @@ export function AdminOrders() {
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <Avatar user={o.profiles || { name: o.buyer_name }} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-heading text-sm truncate" style={{ color: COLORS.ink }}>{o.profiles?.name || o.buyer_name || '익명'}</p>
+                  <p className="font-heading text-sm truncate" style={{ color: COLORS.ink }}>
+                    {o.profiles?.name || o.buyer_name || '익명'}
+                    {o.channel === 'web' && <span className="font-mono text-[9px] font-bold ml-1.5 px-1.5 py-0.5 rounded align-middle" style={{ background: COLORS.peach, color: COLORS.deep }}>홈페이지{o.user_id ? '' : ' 비회원'}</span>}
+                  </p>
                   <p className="font-mono text-[10px] truncate" style={{ color: COLORS.stone }}>{o.profiles?.email || o.buyer_email || ''}</p>
                 </div>
               </div>
@@ -1926,7 +1989,14 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('product-pending');
+  // 대시보드 '오늘 할 일'에서 들어오면 그 탭(샵 수령 대기, 취소 요청)으로 바로 연다
+  const [filter, setFilter] = useState(() => {
+    let wanted = null;
+    try { wanted = sessionStorage.getItem('hssup_orders_filter'); } catch (e) { /* 무시 */ }
+    const allowed = ['product-pending', 'pickup-pending', 'product-shipped', 'all', ...(user?.role === 'admin' ? ['course', 'cancel-requested'] : [])];
+    return allowed.includes(wanted) ? wanted : 'product-pending';
+  });
+  useEffect(() => { try { sessionStorage.removeItem('hssup_orders_filter'); } catch (e) { /* 무시 */ } }, []);
 
   const [shippingModal, setShippingModal] = useState(null);
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -2005,6 +2075,15 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
         setCancelProcessing(null);
         return;
       }
+      // 구매자에게 알림 (본인이 자기 주문을 취소한 경우는 빼고)
+      if (order.user_id && order.user_id !== user.id) {
+        notifyUsers({
+          title: '주문이 취소되었습니다',
+          body: `${order.course_title}\n결제하신 카드로 ₩${Number(order.amount).toLocaleString()}이 환불됩니다.`,
+          url: '/my-orders',
+          userIds: order.user_id,
+        });
+      }
       toast('취소가 처리되었습니다');
     } catch (e) {
       toast('취소 승인 에러: ' + e.message);
@@ -2029,14 +2108,31 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
       toast('거절이 적용되지 않았어요. RLS 권한 확인 필요.');
       return;
     }
+    if (order.user_id && order.user_id !== user.id) {
+      notifyUsers({
+        title: '취소 요청이 받아들여지지 않았습니다',
+        body: `${order.course_title}\n자세한 내용은 학원으로 문의해 주세요.`,
+        url: '/my-orders',
+        userIds: order.user_id,
+      });
+    }
     toast('취소 요청을 거절했습니다');
     await loadOrders();
+  };
+
+  // 취소 요청이 걸린 주문은 한 번 더 묻는다 (요청을 못 보고 보내 버리는 일을 막는다)
+  const confirmIfCancelRequested = async (order, action) => {
+    if (order.cancel_status !== 'requested') return true;
+    return confirmDialog(`구매자가 취소를 요청한 주문입니다.\n그래도 ${action}할까요?`, { confirmText: '계속', cancelText: '멈춤' });
   };
 
   const openShippingModal = (order) => {
     setShippingModal(order);
     setTrackingNumber('');
-    setTrackingCompany('');
+    // 지난번에 쓴 택배사를 미리 골라 둔다 (대부분 한 곳만 쓴다)
+    let lastCarrier = '';
+    try { lastCarrier = localStorage.getItem('hssup_last_carrier') || ''; } catch (e) { /* 무시 */ }
+    setTrackingCompany(lastCarrier);
   };
 
   const closeShippingModal = () => {
@@ -2070,6 +2166,19 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
     if (!data || data.length === 0) {
       toast('발송 처리가 적용되지 않았어요.\n\norders 테이블의 RLS 권한(admin/staff UPDATE)을 확인해 주세요.\n(원장님께 orders-update-rls.sql 적용 요청)');
       return;
+    }
+
+    try { localStorage.setItem('hssup_last_carrier', trackingCompany.trim()); } catch (e) { /* 무시 */ }
+
+    // 구매자에게 발송 알림 (운송장 번호를 함께 보낸다. 주문 내역에서 배송 조회로 이어진다)
+    if (shippingModal.user_id && shippingModal.user_id !== user.id) {
+      const carrier = trackingCompany.trim();
+      notifyUsers({
+        title: '주문하신 재료를 보냈습니다',
+        body: `${shippingModal.course_title}\n${carrier ? carrier + ' ' : '운송장 '}${trackingNumber.trim()}`,
+        url: '/my-orders',
+        userIds: shippingModal.user_id,
+      });
     }
 
     closeShippingModal();
@@ -2166,6 +2275,7 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
                 <span className="font-mono text-[9px] font-bold tracking-widest uppercase px-2 py-1 rounded inline-flex items-center gap-1"
                   style={{ background: COLORS.peach, color: COLORS.deep }}>
                   {isProduct ? <><Package size={10} />재료</> : <><BookOpen size={10} />클래스</>}
+                  {o.channel === 'web' && <span className="ml-1">· 홈페이지{o.user_id ? '' : ' 비회원'}</span>}
                 </span>
                 {isProduct && (
                   <span className="font-mono text-[9px] font-bold tracking-widest uppercase px-2 py-1 rounded"
@@ -2297,16 +2407,23 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
                     </div>
                   )}
 
+                  {/* 취소 요청이 들어온 주문 — 취소 처리는 원장님만 하지만, 발송하는 운영진도 알아야 보내지 않는다 */}
+                  {o.cancel_status === 'requested' && o.shipping_status === 'pending' && (
+                    <p className="font-body text-xs mt-2 rounded-lg p-2.5 leading-relaxed" style={{ background: COLORS.peach, color: COLORS.ink, border: `1px solid ${COLORS.primary}` }}>
+                      구매자가 취소를 요청한 주문입니다. 원장님이 처리하기 전에는 보내지 마세요.
+                    </p>
+                  )}
+
                   {/* 발송 처리 버튼 (pending) */}
                   {isPickup && o.shipping_status === 'pending' && (
-                    <button onClick={() => handlePickedUp(o)}
+                    <button onClick={async () => { if (await confirmIfCancelRequested(o, '수령 완료로 처리')) handlePickedUp(o); }}
                       className="w-full mt-2 rounded-full py-3 font-heading text-xs flex items-center justify-center gap-2"
                       style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,69,0,0.35)' }}>
                       <Check size={14} strokeWidth={2.5} />수령 완료 처리
                     </button>
                   )}
                   {!isPickup && o.shipping_status === 'pending' && (
-                    <button onClick={() => openShippingModal(o)}
+                    <button onClick={async () => { if (await confirmIfCancelRequested(o, '발송 처리')) openShippingModal(o); }}
                       className="w-full mt-2 rounded-full py-3 font-heading text-xs flex items-center justify-center gap-2"
                       style={{ background: COLORS.primary, color: COLORS.white, boxShadow: '0 0 16px rgba(255,69,0,0.35)' }}>
                       <Package size={14} strokeWidth={2.5} />발송 처리하기
@@ -2410,9 +2527,22 @@ export function AdminOrdersPage({ user, setCurrentPage }) {
             <div className="space-y-3">
               <div>
                 <label className="font-mono text-[10px] font-bold tracking-widest uppercase" style={{ color: COLORS.stone }}>택배사 (선택)</label>
+                {/* 자주 쓰는 택배사는 눌러서 고른다. 이름이 통일돼야 구매자 화면의 '배송 조회'가 그 택배사로 바로 열린다 */}
+                <div className="flex gap-1.5 flex-wrap mt-1.5">
+                  {CARRIER_PRESETS.map(name => {
+                    const on = trackingCompany.trim() === name;
+                    return (
+                      <button key={name} type="button" onClick={() => setTrackingCompany(on ? '' : name)}
+                        className="px-3 py-1.5 rounded-full font-body text-xs font-semibold"
+                        style={{ background: on ? COLORS.primary : COLORS.card, color: on ? COLORS.white : COLORS.ink, border: `1px solid ${on ? COLORS.primary : COLORS.light}` }}>
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
                 <input type="text" value={trackingCompany} onChange={(e) => setTrackingCompany(e.target.value)}
-                  placeholder="예: CJ대한통운 / 롯데택배 / 한진택배"
-                  className="w-full font-body text-sm p-3 mt-1 outline-none rounded"
+                  placeholder="목록에 없으면 직접 입력"
+                  className="w-full font-body text-sm p-3 mt-1.5 outline-none rounded"
                   style={{ background: COLORS.card, color: COLORS.ink, border: `1px solid ${COLORS.light}` }} />
               </div>
               <div>
@@ -2491,7 +2621,7 @@ function SwitchToDeliveryModal({ order, onClose, onDone }) {
       if (typeof window.daum === 'undefined' || !window.daum.Postcode) {
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
-          script.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+          script.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
           script.onload = resolve;
           script.onerror = () => reject(new Error('우편번호 API 로드 실패'));
           document.head.appendChild(script);
@@ -4245,6 +4375,15 @@ export function AdminCases() {
       .update({ is_best: newValue, best_badge: newValue ? 'TOP PICK' : null })
       .eq('id', caseItem.id);
     if (error) { toast('변경 실패: ' + error.message); return; }
+    // 베스트로 뽑힌 회원에게 알림 (해제할 때는 보내지 않는다)
+    if (newValue && caseItem.user_id) {
+      notifyUsers({
+        title: '베스트 케이스로 선정되었습니다',
+        body: `${caseItem.title || '올리신 연습 사진'}\n베스트 케이스 게시판에서 확인해 보세요.`,
+        url: '/best',
+        userIds: caseItem.user_id,
+      });
+    }
     await load();
   };
 
@@ -4343,11 +4482,35 @@ export function AdminLectures({ user }) {
   const [showBannerForm, setShowBannerForm] = useState(false);
   const [bannerSaving, setBannerSaving] = useState(false);
 
+  // 🍊 오픈 여부 — '오픈'이면 수강생 화면에서 안내 배너와 '영상 준비중' 표시가 사라지고 재생 버튼이 보인다
+  const [lectureOpen, setLectureOpen] = useState(false);
+  const [openSaving, setOpenSaving] = useState(false);
+
   useEffect(() => {
     load();
-    supabase.from('site_content').select('title, body').eq('key', 'online_lecture_banner').maybeSingle()
-      .then(({ data }) => { if (data) setBanner(data); });
+    supabase.from('site_content').select('key, title, body').in('key', ['online_lecture_banner', 'online_lecture_status'])
+      .then(({ data }) => {
+        const bannerRow = (data || []).find(r => r.key === 'online_lecture_banner');
+        const statusRow = (data || []).find(r => r.key === 'online_lecture_status');
+        if (bannerRow) setBanner({ title: bannerRow.title, body: bannerRow.body });
+        setLectureOpen(statusRow?.title === 'open');
+      });
   }, []);
+
+  const saveLectureOpen = async (open) => {
+    if (open === lectureOpen) return;
+    const question = open
+      ? '온라인 강의를 오픈할까요?\n\n수강생 화면에서 안내 배너와 \'영상 준비중\' 표시가 사라지고, 공개한 강의에 재생 버튼이 보입니다.'
+      : '다시 준비 중으로 바꿀까요?\n\n수강생 화면에 안내 배너와 \'영상 준비중\' 표시가 다시 보입니다.';
+    if (!await confirmDialog(question)) return;
+    setOpenSaving(true);
+    const { error } = await supabase.from('site_content')
+      .upsert({ key: 'online_lecture_status', title: open ? 'open' : 'preparing', updated_at: new Date().toISOString(), updated_by: user.id }, { onConflict: 'key' });
+    setOpenSaving(false);
+    if (error) { toast('바꾸지 못했습니다: ' + error.message); return; }
+    setLectureOpen(open);
+    toast(open ? '온라인 강의를 오픈했습니다' : '준비 중으로 바꿨습니다');
+  };
 
   const saveBanner = async () => {
     setBannerSaving(true);
@@ -4464,6 +4627,31 @@ export function AdminLectures({ user }) {
     <>
       <PageIntro ko="강의 관리" en="Lectures Admin" />
       <div className="px-5 space-y-3">
+
+        {/* 오픈 여부 — 준비 중이면 수강생 화면에 안내 배너와 '영상 준비중' 표시가 나온다 */}
+        <div className="rounded-2xl p-4" style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono text-[10px] font-bold tracking-widest uppercase" style={{ color: COLORS.stone }}>수강생 화면 상태</p>
+            {openSaving && <Loader2 size={12} className="animate-spin" style={{ color: COLORS.primary }} />}
+          </div>
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            {[[false, '준비 중'], [true, '오픈']].map(([value, label]) => {
+              const on = lectureOpen === value;
+              return (
+                <button key={label} onClick={() => saveLectureOpen(value)} disabled={openSaving}
+                  className="rounded-lg py-2.5 font-heading text-sm flex items-center justify-center gap-1.5 disabled:opacity-60"
+                  style={{ background: on ? COLORS.primary : COLORS.cardElev, color: on ? COLORS.white : COLORS.ink, border: `1px solid ${on ? COLORS.primary : COLORS.light}` }}>
+                  {on && <Check size={14} strokeWidth={2.5} />}{label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="font-body text-[11px] mt-2 leading-relaxed" style={{ color: COLORS.stone }}>
+            {lectureOpen
+              ? '오픈 상태입니다. 공개한 강의에 재생 버튼이 보이고 안내 배너는 숨겨집니다.'
+              : '준비 중 상태입니다. 강의마다 \'영상 준비중\'으로 보이고 아래 안내 배너가 함께 나옵니다.'}
+          </p>
+        </div>
 
         {/* 오픈 예정 안내 배너 문구 (학생 화면 상단에 노출) */}
         <div className="rounded-2xl p-4" style={{ background: COLORS.peach, border: `1px solid ${COLORS.primary}` }}>
@@ -4727,7 +4915,7 @@ export function AdminProducts({ user }) {
   const [filter, setFilter] = useState('전체');
   const [form, setForm] = useState({
     name: '', brand: '', category: '색소', price: '', original_price: '',
-    stock: 0, badge: '', description: '', is_active: true,
+    stock: 0, badge: '', description: '', is_active: true, web_sale: true,
     image_urls: [], imageFiles: [], imagePreviews: [],
   });
 
@@ -4748,7 +4936,7 @@ export function AdminProducts({ user }) {
     form.imagePreviews?.forEach(p => URL.revokeObjectURL(p));
     setForm({
       name: '', brand: '', category: '색소', price: '', original_price: '',
-      stock: 0, badge: '', description: '', is_active: true,
+      stock: 0, badge: '', description: '', is_active: true, web_sale: true,
       image_urls: [], imageFiles: [], imagePreviews: [],
     });
     setEditingId(null);
@@ -4767,6 +4955,7 @@ export function AdminProducts({ user }) {
       badge: product.badge || '',
       description: product.description || '',
       is_active: product.is_active !== false,
+      web_sale: product.web_sale !== false,
       image_urls: getRowImages(product),
       imageFiles: [],
       imagePreviews: [],
@@ -4802,6 +4991,7 @@ export function AdminProducts({ user }) {
         image_urls: imageUrls,
         image_url: imageUrls[0] || null,
         is_active: form.is_active,
+        web_sale: form.web_sale,
       };
 
       if (editingId) {
@@ -4991,6 +5181,11 @@ export function AdminProducts({ user }) {
                 className="w-4 h-4 cursor-pointer" style={{ accentColor: COLORS.primary }} />
               <span>판매 활성화 (체크 해제하면 학생에게 안 보임)</span>
             </label>
+            <label className="flex items-center gap-2 font-body text-xs cursor-pointer" style={{ color: COLORS.ink }}>
+              <input type="checkbox" checked={form.web_sale} onChange={e => setForm({...form, web_sale: e.target.checked})}
+                className="w-4 h-4 cursor-pointer" style={{ accentColor: COLORS.primary }} />
+              <span>홈페이지(hssup.co.kr)에서도 판매 (비회원도 구매 가능)</span>
+            </label>
 
             {/* 저장 버튼 */}
             <button onClick={submit} disabled={loading || uploading}
@@ -5050,6 +5245,7 @@ export function AdminProducts({ user }) {
               <p className="font-display text-sm mt-1 tracking-tight" style={{ color: COLORS.ink }}>
                 {p.price?.toLocaleString()}<span className="font-body text-[10px]" style={{ color: COLORS.stone }}>원</span>
                 <span className="font-mono text-[10px] ml-2" style={{ color: COLORS.stone }}>재고 {p.stock || 0}</span>
+                {p.web_sale === false && <span className="font-mono text-[9px] ml-2 px-1.5 py-0.5 rounded" style={{ background: COLORS.cardElev, color: COLORS.stone }}>홈페이지 숨김</span>}
               </p>
               <div onClick={e => e.stopPropagation()} className="flex gap-1 mt-2">
                 <button onClick={() => toggleActive(p)}
@@ -6297,10 +6493,24 @@ const staffOf = (key) => CHAT_STAFF[key] || CHAT_STAFF.editor;
 // 게시용 원본과 섞이지 않게 content-media 버킷의 chat/ 아래에 둔다.
 const CHAT_PHOTO_MAX = 5;
 const CHAT_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const CHAT_VIDEO_MAX_MB = 50;
 
 async function uploadChatPhotos(files) {
   const urls = [];
   for (const picked of files) {
+    // 참고 영상(콘텐츠 요청) — 압축하지 않고 그대로 올린다. 담당자가 장면 사진을 뽑아서 본다.
+    if (picked.type.startsWith('video/')) {
+      if (picked.size > CHAT_VIDEO_MAX_MB * 1024 * 1024) {
+        throw new Error(`영상은 ${CHAT_VIDEO_MAX_MB}MB까지 올릴 수 있습니다. 앞부분 30초 정도로 잘라서 보내주세요`);
+      }
+      const vext = (picked.name.split('.').pop() || 'mp4').toLowerCase();
+      const vpath = `chat/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${vext}`;
+      const { error: vErr } = await supabase.storage.from(UPLOAD_BUCKET)
+        .upload(vpath, picked, { contentType: picked.type, upsert: false });
+      if (vErr) throw vErr;
+      urls.push(supabase.storage.from(UPLOAD_BUCKET).getPublicUrl(vpath).data.publicUrl);
+      continue;
+    }
     let file = picked;
     try {
       file = await compressImage(picked, 1440, 0.85);
@@ -6345,12 +6555,13 @@ function useChatPhotos() {
   return { files, previews, add, remove, clear };
 }
 
-function AttachButton({ photos, disabled }) {
+// allowVideo: 콘텐츠 요청처럼 참고 영상(따라 하고 싶은 릴스)을 받을 수 있는 곳
+function AttachButton({ photos, disabled, allowVideo = false }) {
   return (
-    <label aria-label="사진 붙이기"
+    <label aria-label={allowVideo ? '사진, 영상 붙이기' : '사진 붙이기'}
       className={`px-3 rounded-xl shrink-0 flex items-center justify-center cursor-pointer ${disabled ? 'opacity-40 pointer-events-none' : ''}`}
       style={{ background: COLORS.card, color: COLORS.stone, border: `1px solid ${COLORS.light}`, minHeight: 44 }}>
-      <input type="file" accept="image/*,.heic,.heif,.HEIC,.HEIF" multiple className="hidden"
+      <input type="file" accept={allowVideo ? 'image/*,video/*,.heic,.heif,.HEIC,.HEIF' : 'image/*,.heic,.heif,.HEIC,.HEIF'} multiple className="hidden"
         onChange={e => {
           photos.add([...(e.target.files || [])]);
           e.target.value = '';  // 같은 사진을 다시 골라도 반응하게
@@ -6367,7 +6578,9 @@ function AttachPreview({ photos }) {
     <div className="flex gap-1.5 mt-3 overflow-x-auto pb-1">
       {photos.previews.map((src, i) => (
         <div key={src} className="relative shrink-0">
-          <img src={src} alt="" className="w-14 h-14 rounded-lg object-cover" />
+          {photos.files[i]?.type?.startsWith('video/')
+            ? <video src={src} muted playsInline className="w-14 h-14 rounded-lg object-cover" style={{ background: COLORS.ink }} />
+            : <img src={src} alt="" className="w-14 h-14 rounded-lg object-cover" />}
           <button onClick={() => photos.remove(i)} aria-label={`${i + 1}번째 사진 빼기`}
             className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center"
             style={{ background: COLORS.ink, color: COLORS.card }}>
@@ -7918,7 +8131,7 @@ function ContentRequest({ userId, row = false, bare = false }) {
 
           <AttachPreview photos={photos} />
           <div className="flex gap-2 mt-2">
-            <AttachButton photos={photos} disabled={busy} />
+            <AttachButton photos={photos} disabled={busy} allowVideo />
             {[['now', '지금 만들기'], ['weekly', '월요일 기획에']].map(([key, label]) => (
               <button key={key} onClick={() => setUrgency(key)}
                 className="px-3 rounded-xl font-heading text-xs"
@@ -7937,7 +8150,7 @@ function ContentRequest({ userId, row = false, bare = false }) {
 
           <p className="font-body text-[11px] mt-3" style={{ color: COLORS.muted }}>
             지금 만들기는 몇 분 안에 기획안이 올라옵니다. 월요일 기획에는 주간 기획안에 함께 반영됩니다.
-            📎 로 "이런 느낌으로" 참고 사진을 붙일 수 있어요.
+            📎 로 "이런 느낌으로" 참고 사진이나 따라 하고 싶은 릴스 영상을 붙일 수 있어요. 영상을 붙이면 장면별 촬영 순서를 짜 드려요.
           </p>
         </div>
       )}
@@ -8095,6 +8308,216 @@ function DecidedCard({ row }) {
   );
 }
 
+// =============================================================
+// ⚡ QuickPost — AI 오피스 첫 화면의 "올리기" 한 칸
+//   사진이나 영상을 고르고 '만들어 주세요'만 누르면 된다.
+//   (캡션, 로고, 영상 자막은 자동화가 붙여서 '확인할 게시물'로 미리보기를 올린다)
+//   글만 적고 누르면 사진 없이 한 장을 만든다.
+//   디자인 고르기, 처리 시간 같은 세부 선택은 '더 보기 → 자세히 올리기'에만 둔다.
+// =============================================================
+const QUICK_CHANNELS = [['hssup-academy', '아카데미'], ['hssup-artmake', '아트메이크']];
+
+function QuickPost({ userId, onSubmitted }) {
+  const [files, setFiles] = useState([]);
+  const [note, setNote] = useState('');
+  const [channel, setChannel] = useState(() => {
+    try { return localStorage.getItem('hssup_quick_channel') || 'hssup-academy'; } catch { return 'hssup-academy'; }
+  });
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const inputRef = React.useRef(null);
+
+  const previews = React.useMemo(() => files.map(f => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => previews.forEach(u => URL.revokeObjectURL(u)), [previews]);
+
+  const pickChannel = (key) => {
+    setChannel(key);
+    try { localStorage.setItem('hssup_quick_channel', key); } catch { /* 무시 */ }
+  };
+
+  const add = (picked) => {
+    const ok = picked.filter(f => f.type.startsWith('image/') || f.type.startsWith('video/') || /\.(heic|heif)$/i.test(f.name));
+    if (ok.some(f => f.type.startsWith('video/') && f.size > 100 * 1024 * 1024)) {
+      toast('영상은 100MB까지 올릴 수 있습니다. 조금 잘라서 올려 주세요');
+      return;
+    }
+    setFiles(prev => [...prev, ...ok].slice(0, 10));
+  };
+
+  const photoCount = files.filter(f => !f.type.startsWith('video/')).length;
+  const videoCount = files.length - photoCount;
+  const willMake = files.length === 0
+    ? (note.trim() ? '사진 없이 한 장' : '')
+    : [photoCount ? (photoCount > 1 ? `사진 ${photoCount}장을 한 게시물` : '사진 게시물 1개') : '',
+       videoCount ? `영상 릴스 ${videoCount}개` : ''].filter(Boolean).join(', ');
+
+  const submit = async () => {
+    const text = note.trim();
+    if (!files.length && !text) return;
+    setBusy(true);
+    try {
+      if (!files.length) {
+        // 글만 → 사진 없이 한 장 만들기 (디자인 담당)
+        const { error } = await supabase.from('ai_media_queue').insert({
+          channel, media_type: 'design', urgency: 'now', user_caption: text, ref_urls: [],
+          group_key: `d${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, created_by: userId || null,
+        });
+        if (error) throw error;
+      } else {
+        const group = `g${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const rows = [];
+        for (let i = 0; i < files.length; i++) {
+          const picked = files[i];
+          const isVideo = picked.type.startsWith('video/');
+          let toUpload = picked;
+          if (!isVideo) {
+            try { toUpload = await compressImage(picked, 1440, 0.9); } catch { toUpload = picked; }
+          }
+          const ext = (toUpload.name.split('.').pop() || (isVideo ? 'mp4' : 'jpg')).toLowerCase();
+          const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+          const { error: upErr } = await supabase.storage.from(UPLOAD_BUCKET)
+            .upload(path, toUpload, { contentType: toUpload.type, upsert: false });
+          if (upErr) throw upErr;
+          rows.push({
+            channel,
+            media_url: supabase.storage.from(UPLOAD_BUCKET).getPublicUrl(path).data.publicUrl,
+            storage_path: path,
+            media_type: isVideo ? 'video' : 'image',
+            // 사진은 한 게시물(여러 장), 영상은 하나씩 따로
+            group_key: isVideo ? `${group}-v${i}` : group,
+            sort_order: i,
+            urgency: 'now',
+            user_caption: (i === 0 || isVideo) ? (text || null) : null,
+            created_by: userId || null,
+          });
+          setProgress(i + 1);
+        }
+        const { error } = await supabase.from('ai_media_queue').insert(rows);
+        if (error) throw error;
+      }
+      setFiles([]);
+      setNote('');
+      toast('맡겼습니다. 보통 5분 안팎이면 아래 확인할 게시물에 미리보기가 올라옵니다');
+      onSubmitted?.();
+    } catch (e) {
+      toast('올리지 못했습니다: ' + (e.message || e));
+    } finally {
+      setBusy(false);
+      setProgress(0);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl p-4 mb-4" style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
+      <input ref={inputRef} type="file" accept="image/*,video/*,.heic,.heif,.HEIC,.HEIF" multiple className="hidden"
+        onChange={e => { add([...(e.target.files || [])]); e.target.value = ''; }} />
+
+      {files.length === 0 ? (
+        <button onClick={() => inputRef.current?.click()} disabled={busy}
+          className="w-full rounded-2xl py-8 flex flex-col items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+          style={{ background: COLORS.peach, border: `1.5px dashed ${COLORS.primary}` }}>
+          <Upload size={26} strokeWidth={1.8} style={{ color: COLORS.primary }} />
+          <p className="font-heading text-base" style={{ color: COLORS.ink }}>사진, 영상 올리기</p>
+          <p className="font-body text-[11px]" style={{ color: COLORS.stone }}>캡션, 로고, 영상 자막은 알아서 붙여 드립니다</p>
+        </button>
+      ) : (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {files.map((f, i) => (
+            <div key={previews[i]} className="relative shrink-0">
+              {f.type.startsWith('video/')
+                ? <video src={previews[i]} muted playsInline className="w-20 h-24 rounded-xl object-cover" style={{ background: COLORS.ink }} />
+                : <img src={previews[i]} alt="" className="w-20 h-24 rounded-xl object-cover" />}
+              {f.type.startsWith('video/') && (
+                <span className="absolute bottom-1 left-1 rounded px-1 font-mono text-[9px]" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}>영상</span>
+              )}
+              <button onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))} disabled={busy} aria-label="빼기"
+                className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center"
+                style={{ background: COLORS.ink, color: COLORS.card }}>
+                <X size={11} />
+              </button>
+            </div>
+          ))}
+          <button onClick={() => inputRef.current?.click()} disabled={busy}
+            className="w-20 h-24 shrink-0 rounded-xl flex flex-col items-center justify-center gap-1"
+            style={{ background: COLORS.cardElev, color: COLORS.stone }}>
+            <Plus size={18} /><span className="font-body text-[10px]">더 고르기</span>
+          </button>
+        </div>
+      )}
+
+      <div className="flex gap-2 mt-3">
+        {QUICK_CHANNELS.map(([key, label]) => (
+          <button key={key} onClick={() => pickChannel(key)} disabled={busy}
+            className="flex-1 rounded-xl py-2 font-heading text-xs"
+            style={channel === key
+              ? { background: COLORS.ink, color: COLORS.white }
+              : { background: COLORS.cardElev, color: COLORS.stone }}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} disabled={busy}
+        placeholder={files.length ? '어떤 내용인지 한 줄 (적지 않아도 됩니다)' : '사진 없이 만들 때는 내용을 적어 주세요. 예: 12월 정규반 모집'}
+        className="w-full mt-3 rounded-xl px-3 py-2.5 font-body text-sm outline-none resize-none"
+        style={{ background: COLORS.cardElev, color: COLORS.ink }} />
+
+      <button onClick={submit} disabled={busy || (!files.length && !note.trim())}
+        className="w-full mt-3 rounded-xl py-3.5 font-heading text-sm flex items-center justify-center gap-2 disabled:opacity-40"
+        style={{ background: COLORS.primary, color: COLORS.white }}>
+        {busy && <Loader2 size={14} className="animate-spin" />}
+        {busy ? (progress ? `올리는 중 ${progress}/${files.length}` : '맡기는 중') : '만들어 주세요'}
+      </button>
+      {willMake && !busy && (
+        <p className="font-body text-[11px] mt-2 text-center" style={{ color: COLORS.muted }}>{willMake}로 만듭니다</p>
+      )}
+    </div>
+  );
+}
+
+// 만드는 중인 것 — 맡긴 뒤 '어디까지 됐는지' 보이게. 15초마다 다시 본다.
+function MakingStrip({ refreshKey, onDone }) {
+  const [rows, setRows] = useState([]);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+      const { data } = await supabase.from('ai_media_queue')
+        .select('id, group_key, status, media_type, error, created_at')
+        .in('status', ['queued', 'working', 'failed']).gte('created_at', since);
+      if (alive) setRows(data || []);
+    })();
+    return () => { alive = false; };
+  }, [refreshKey, tick]);
+
+  const groups = [...new Map(rows.map(r => [r.group_key || `id${r.id}`, r])).values()];
+  const making = groups.filter(g => g.status !== 'failed');
+  const failed = groups.filter(g => g.status === 'failed');
+  const prevMaking = React.useRef(0);
+  useEffect(() => {
+    // 하나가 끝나면 확인할 게시물을 새로 읽는다
+    if (making.length < prevMaking.current) onDone?.();
+    prevMaking.current = making.length;
+  }, [making.length, onDone]);
+  useEffect(() => {
+    if (!making.length) return;
+    const t = setInterval(() => setTick(k => k + 1), 15000);
+    return () => clearInterval(t);
+  }, [making.length]);
+
+  if (!making.length && !failed.length) return null;
+  return (
+    <div className="rounded-2xl px-4 py-3 mb-4 flex items-center gap-3" style={{ background: COLORS.ink }}>
+      {making.length > 0 && <Loader2 size={16} className="animate-spin shrink-0" style={{ color: COLORS.primary }} />}
+      <p className="font-body text-xs flex-1" style={{ color: COLORS.white }}>
+        {making.length > 0 && `${making.length}건 만드는 중입니다. 다 되면 아래에 미리보기가 올라옵니다.`}
+        {failed.length > 0 && ` ${failed.length}건은 만들지 못했습니다. 더 보기의 자세히 올리기에서 확인해 주세요.`}
+      </p>
+    </div>
+  );
+}
+
 export function AdminAIOffice({ user }) {
   const [reports, setReports] = useState([]);
   const [approvals, setApprovals] = useState([]);
@@ -8127,6 +8550,8 @@ export function AdminAIOffice({ user }) {
   }, [sheet]);
 
   const [loadedAt, setLoadedAt] = useState(0);
+  const [makingKey, setMakingKey] = useState(0);   // 새로 맡기면 만드는 중 띠를 다시 읽는다
+  const [moreOpen, setMoreOpen] = useState(false);
   const cardRefs = React.useRef({});
 
   useEffect(() => {
@@ -8257,46 +8682,20 @@ export function AdminAIOffice({ user }) {
           <p className="font-body text-sm py-10 text-center" style={{ color: COLORS.muted }}>불러오는 중…</p>
         ) : (
           <>
-            {todayBrief && (
-              <button onClick={() => setSheet({ kind: 'brief' })}
-                className="w-full rounded-2xl p-4 mb-4 text-left flex items-start gap-3"
-                style={{ background: COLORS.ink }}>
-                <Bell size={16} strokeWidth={1.8} className="shrink-0 mt-0.5" style={{ color: COLORS.primary }} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-heading text-xs" style={{ color: COLORS.white }}>오늘 아침 보고</p>
-                  <p className="font-body text-[11px] mt-1 line-clamp-2" style={{ color: 'rgba(255,255,255,0.65)' }}>
-                    {briefSummary}
-                  </p>
-                </div>
-                <ChevronRight size={15} style={{ color: 'rgba(255,255,255,0.5)' }} />
-              </button>
-            )}
+            {/* ① 올리기 — 사진, 영상을 고르고 '만들어 주세요'만 누르면 된다 */}
+            <QuickPost userId={user?.id} onSubmitted={() => setMakingKey(k => k + 1)} />
 
-            {todayIdeas && (
-              <button onClick={() => setSheet({ kind: 'ideas' })}
-                className="w-full rounded-2xl p-4 mb-4 text-left flex items-start gap-3"
-                style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-                <Sparkles size={16} strokeWidth={1.8} className="shrink-0 mt-0.5" style={{ color: COLORS.primary }} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-heading text-xs" style={{ color: COLORS.ink }}>
-                    오늘 아이디어 {parseIdeas(todayIdeas.body).length}개
-                  </p>
-                  <p className="font-body text-[11px] mt-1 line-clamp-2" style={{ color: COLORS.muted }}>
-                    {ideasGreeting(todayIdeas.body) || parseIdeas(todayIdeas.body).map(i => i.title).join(' / ')}
-                  </p>
-                </div>
-                <ChevronRight size={15} style={{ color: COLORS.muted }} />
-              </button>
-            )}
+            {/* ② 만드는 중 — 다 되면 아래 미리보기로 바뀐다 */}
+            <MakingStrip refreshKey={makingKey} onDone={refreshApprovals} />
 
-            {/* 기다리는 시안 — 목록이 아니라 그림으로 보여준다 */}
+            {/* ③ 확인할 게시물 — 미리보기를 보고 게시하거나, 고칠 점을 말로 적는다 */}
             {awaiting.length > 0 ? (
               <div className="mb-4">
                 <div className="flex items-baseline gap-2 mb-3">
                   <h2 className="font-display text-2xl tracking-tight" style={{ color: COLORS.ink }}>
-                    시안 {awaiting.length}건
+                    확인할 게시물 {awaiting.length}건
                   </h2>
-                  <p className="font-body text-xs" style={{ color: COLORS.muted }}>확인해 주세요</p>
+                  <p className="font-body text-xs" style={{ color: COLORS.muted }}>눌러서 미리보기</p>
                 </div>
                 <div className="flex gap-3 overflow-x-auto -mx-5 px-5 pb-2">
                   {awaiting.map(r => {
@@ -8312,6 +8711,13 @@ export function AdminAIOffice({ user }) {
                                 style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             : <img src={cover} alt="" loading="lazy"
                                 style={{ width: '100%', height: '100%', objectFit: 'cover' }} />)}
+                          {cover && isVideoUrl(cover) && (
+                            <span className="absolute inset-0 flex items-center justify-center">
+                              <span className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.9)' }}>
+                                <Play size={15} fill={COLORS.primary} style={{ color: COLORS.primary }} className="ml-0.5" />
+                              </span>
+                            </span>
+                          )}
                           {imgs.length > 1 && (
                             <span className="absolute top-2 right-2 rounded-full px-2 py-0.5 font-mono text-[10px]"
                               style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}>{imgs.length}</span>
@@ -8327,73 +8733,64 @@ export function AdminAIOffice({ user }) {
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl p-5 mb-4 text-center"
-                style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-                <p className="font-heading text-sm" style={{ color: COLORS.ink }}>확인할 시안이 없어요</p>
-                <p className="font-body text-xs mt-1.5" style={{ color: COLORS.muted }}>
-                  사진을 올리시면 게시물로 만들어 여기에 올려드립니다
-                </p>
-              </div>
+              <p className="font-body text-xs text-center mb-4" style={{ color: COLORS.muted }}>
+                확인할 게시물이 없습니다. 올리시면 여기에 미리보기가 생깁니다.
+              </p>
             )}
 
-            {/* 만들기 — 매일 누르는 두 가지만 크게 */}
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <button onClick={() => setSheet({ kind: 'upload' })}
-                className="rounded-2xl p-5 text-left relative overflow-hidden transition-transform active:scale-95"
-                style={{ background: COLORS.ink, minHeight: 148 }}>
-                <div className="absolute -top-14 -right-14 w-28 h-28 rounded-full"
-                  style={{ background: COLORS.primary }} />
-                <div className="relative flex flex-col h-full" style={{ color: COLORS.white }}>
-                  <Upload size={22} strokeWidth={1.8} style={{ color: COLORS.primary }} />
-                  <p className="font-heading text-base mt-auto">소재 올리기</p>
-                  <p className="font-body text-[11px] mt-1" style={{ opacity: 0.65 }}>사진·영상을 게시물로</p>
+            {/* ④ 오늘 아이디어 — 뭘 찍을지 모를 때 */}
+            {todayIdeas && (
+              <button onClick={() => setSheet({ kind: 'ideas' })}
+                className="w-full rounded-2xl p-4 mb-3 text-left flex items-start gap-3"
+                style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
+                <Sparkles size={16} strokeWidth={1.8} className="shrink-0 mt-0.5" style={{ color: COLORS.primary }} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-heading text-xs" style={{ color: COLORS.ink }}>
+                    뭘 찍을지 모르겠다면: 오늘 아이디어 {parseIdeas(todayIdeas.body).length}개
+                  </p>
+                  <p className="font-body text-[11px] mt-1 line-clamp-2" style={{ color: COLORS.muted }}>
+                    {parseIdeas(todayIdeas.body).map(i => i.title).join(' / ')}
+                  </p>
                 </div>
+                <ChevronRight size={15} style={{ color: COLORS.muted }} />
               </button>
+            )}
 
-              <button onClick={() => setSheet({ kind: 'request' })}
-                className="rounded-2xl p-5 text-left relative overflow-hidden transition-transform active:scale-95"
-                style={{ background: COLORS.card, border: `1px solid ${COLORS.light}`, minHeight: 148 }}>
-                <div className="flex flex-col h-full">
-                  <Sparkles size={22} strokeWidth={1.8} style={{ color: COLORS.primary }} />
-                  <p className="font-heading text-base mt-auto" style={{ color: COLORS.ink }}>콘텐츠 요청</p>
-                  <p className="font-body text-[11px] mt-1" style={{ color: COLORS.muted }}>아이디어만 있을 때</p>
-                </div>
-              </button>
-            </div>
-
-            {/* 나머지는 한 줄로 접어 둔다 */}
-            <div className="flex gap-2">
-              {/* 사업 상황 메모는 기획 담당이 매일 읽는다. 참고 안에 묻혀 있으면 적으러 가기 번거로워서 밖으로 꺼냈다. */}
-              <button onClick={() => setSheet({ kind: 'memo' })}
-                className="flex-1 rounded-xl px-3 py-3 flex items-center justify-between"
-                style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-                <span className="font-heading text-xs" style={{ color: COLORS.ink }}>사업 메모</span>
-                <Edit3 size={13} style={{ color: COLORS.primary }} />
-              </button>
-              <button onClick={() => setSheet({ kind: 'prompts' })}
-                className="flex-1 rounded-xl px-3 py-3 flex items-center justify-between"
-                style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-                <span className="font-heading text-xs" style={{ color: COLORS.ink }}>사진 보정</span>
-                <Copy size={13} style={{ color: COLORS.primary }} />
-              </button>
-              <button onClick={() => setSheet({ kind: 'log' })}
-                className="flex-1 rounded-xl px-3 py-3 flex items-center justify-between"
-                style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-                <span className="font-heading text-xs" style={{ color: COLORS.ink }}>기록</span>
-                <span className="font-mono text-[10px]" style={{ color: COLORS.muted }}>{reports.length + decided.length}</span>
-              </button>
-              <button onClick={() => setSheet({ kind: 'ref' })}
-                className="flex-1 rounded-xl px-3 py-3 flex items-center justify-between"
-                style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
-                <span className="font-heading text-xs" style={{ color: COLORS.ink }}>참고</span>
-                <ChevronRight size={14} style={{ color: COLORS.muted }} />
-              </button>
-            </div>
+            {/* ⑤ 더 보기 — 자주 안 쓰는 것은 접어 둔다 */}
+            <button onClick={() => setMoreOpen(v => !v)}
+              className="w-full rounded-xl px-4 py-3 flex items-center justify-between"
+              style={{ background: COLORS.cardElev }}>
+              <span className="font-heading text-xs" style={{ color: COLORS.stone }}>더 보기</span>
+              <ChevronDown size={15} style={{ color: COLORS.stone, transform: moreOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+            </button>
+            {moreOpen && (
+              <div className="mt-2 rounded-2xl overflow-hidden" style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
+                {[
+                  ...(todayBrief ? [{ kind: 'brief', label: '오늘 아침 보고', hint: briefSummary }] : []),
+                  { kind: 'request', label: '기획만 받기', hint: '찍기 전에 아이디어나 촬영 순서만 받고 싶을 때 (참고 릴스 영상도 붙일 수 있습니다)' },
+                  { kind: 'upload', label: '자세히 올리기', hint: '디자인 고르기, 완성본 그대로 올리기, 예약 처리, 맡긴 것 목록' },
+                  { kind: 'memo', label: '사업 메모', hint: '모집 시기, 이벤트처럼 기획 담당이 알아야 할 것' },
+                  { kind: 'prompts', label: '사진 보정 요청문', hint: 'ChatGPT에 붙여 넣을 보정 요청문 모음' },
+                  { kind: 'log', label: '기록', hint: `분석, 회의록, 지난 게시물 ${reports.length + decided.length}건` },
+                  { kind: 'ref', label: '담당자 안내', hint: 'AI 직원들이 하는 일' },
+                ].map((m, i) => (
+                  <button key={m.kind} onClick={() => setSheet({ kind: m.kind })}
+                    className="w-full text-left px-4 py-3 flex items-center gap-3"
+                    style={{ borderTop: i ? `1px solid ${COLORS.light}` : 'none' }}>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-heading text-sm" style={{ color: COLORS.ink }}>{m.label}</p>
+                      <p className="font-body text-[11px] mt-0.5 line-clamp-1" style={{ color: COLORS.muted }}>{m.hint}</p>
+                    </div>
+                    <ChevronRight size={14} style={{ color: COLORS.muted }} />
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
 
         {sheet?.kind === 'upload' && (
-          <Sheet title="소재 올리기" onClose={() => setSheet(null)}>
+          <Sheet title="자세히 올리기" onClose={() => setSheet(null)}>
             <MediaUpload userId={user?.id} approvals={approvals} bare prefill={sheet.prefill}
               onRefreshApprovals={refreshApprovals}
               onOpenDraft={(id) => setSheet({ kind: 'draft', id })} />
@@ -8401,13 +8798,13 @@ export function AdminAIOffice({ user }) {
         )}
 
         {sheet?.kind === 'request' && (
-          <Sheet title="콘텐츠 요청" onClose={() => setSheet(null)}>
+          <Sheet title="기획만 받기" onClose={() => setSheet(null)}>
             <ContentRequest userId={user?.id} bare />
           </Sheet>
         )}
 
         {sheet?.kind === 'draft' && (
-          <Sheet title="시안 확인" onClose={() => setSheet(null)}>
+          <Sheet title="게시물 확인" onClose={() => setSheet(null)}>
             <p className="font-body text-xs mb-3" style={{ color: COLORS.muted }}>
               고칠 게 있으면 말로 적어 주세요.
               <strong style={{ color: COLORS.stone }}> 게시</strong>를 누르셔야 인스타에 올라갑니다.

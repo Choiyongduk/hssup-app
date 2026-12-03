@@ -66,10 +66,48 @@ import {
   MultiImageField, ImageCarousel, LegalPage, SkeletonImage, Avatar, LevelCard, PageIntro, LikeButton, CommentSection, ToastHost, ConfirmHost,
 } from './components/common';
 import { useLevel } from './lib/level';
-import {
-  HomePage, NoticeDetailPage, NoticePage, CoursePage, CourseDetailPage, BestCasePage, MyCasePage, QnaDetailPage, TrendsPage, TrendDetailPage, QnaPage, LibraryPage, LibraryDetailPage, MarketPage, OnlineLecturePage, LectureDetailPage, PostDetailPage, ProductDetailPage, PaymentPage, PaymentSuccessPage, PaymentFailPage, CommunityPage, MyActivityPage, MyPage, MyProfileEditPage, MyOrdersPage, MyPracticeBookingsPage, CartPage, CartCheckoutPage, OnboardingScreen, ImprovementsPage, TipsPage, TipDetailPage, PracticeBookingPage,
-} from './pages/student';
-import { MedicalWastePage, AdminWasteShops } from './pages/medicalWaste';
+import { HomePage } from './pages/home';
+// 🚀 홈을 뺀 수강생 화면은 따로 받는다 — 앱을 열면 홈만 먼저 그리고, 나머지 화면 파일은 그 사이 뒤에서 받아 둔다
+const lazyStudent = (name) => lazy(() => import('./pages/student').then(m => ({ default: m[name] })));
+const NoticeDetailPage = lazyStudent('NoticeDetailPage');
+const NoticePage = lazyStudent('NoticePage');
+const CoursePage = lazyStudent('CoursePage');
+const CourseDetailPage = lazyStudent('CourseDetailPage');
+const BestCasePage = lazyStudent('BestCasePage');
+const MyCasePage = lazyStudent('MyCasePage');
+const QnaDetailPage = lazyStudent('QnaDetailPage');
+const TrendsPage = lazyStudent('TrendsPage');
+const TrendDetailPage = lazyStudent('TrendDetailPage');
+const QnaPage = lazyStudent('QnaPage');
+const LibraryPage = lazyStudent('LibraryPage');
+const LibraryDetailPage = lazyStudent('LibraryDetailPage');
+const MarketPage = lazyStudent('MarketPage');
+const OnlineLecturePage = lazyStudent('OnlineLecturePage');
+const LectureDetailPage = lazyStudent('LectureDetailPage');
+const PostDetailPage = lazyStudent('PostDetailPage');
+const ProductDetailPage = lazyStudent('ProductDetailPage');
+const PaymentPage = lazyStudent('PaymentPage');
+const PaymentSuccessPage = lazyStudent('PaymentSuccessPage');
+const PaymentFailPage = lazyStudent('PaymentFailPage');
+const CommunityPage = lazyStudent('CommunityPage');
+const MyActivityPage = lazyStudent('MyActivityPage');
+const MyPage = lazyStudent('MyPage');
+const MyProfileEditPage = lazyStudent('MyProfileEditPage');
+const MyOrdersPage = lazyStudent('MyOrdersPage');
+const MyPracticeBookingsPage = lazyStudent('MyPracticeBookingsPage');
+const CartPage = lazyStudent('CartPage');
+const CartCheckoutPage = lazyStudent('CartCheckoutPage');
+const OnboardingScreen = lazyStudent('OnboardingScreen');
+const ImprovementsPage = lazyStudent('ImprovementsPage');
+const TipsPage = lazyStudent('TipsPage');
+const TipDetailPage = lazyStudent('TipDetailPage');
+const PracticeBookingPage = lazyStudent('PracticeBookingPage');
+const MedicalWastePage = lazy(() => import('./pages/medicalWaste').then(m => ({ default: m.MedicalWastePage })));
+const AdminWasteShops = lazy(() => import('./pages/medicalWaste').then(m => ({ default: m.AdminWasteShops })));
+const AdminSiteInquiries = lazy(() => import('./pages/siteInquiries').then(m => ({ default: m.AdminSiteInquiries })));
+const NotificationsPage = lazy(() => import('./pages/notifications').then(m => ({ default: m.NotificationsPage })));
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { useUnreadCount, useCartCount, resolveAppUrl } from './lib/inbox';
 // 🚀 admin 페이지는 코드 스플리팅 — 운영진이 admin 화면에 진입할 때만 별도 청크를 로드합니다.
 //    (학생 사용자는 admin 코드를 다운로드하지 않음 → 초기 로딩 가벼워짐)
 // 💰 급여 (원장님 + 급여 직원만 쓰는 화면이라 따로 나눠 받는다)
@@ -124,6 +162,8 @@ export default function HSSUPApp() {
   const currentPage = pathToPage(location.pathname);
   const routeId = pathToId(location.pathname);  // 상세 페이지 딥링크용 id (/product/:id)
   const setCurrentPage = useCallback((p, id) => { navigate(pageToPath(p, id)); }, [navigate]);
+  // 알림에 적힌 주소('/qna/12', '/?page=admin-approvals' 등)를 앱 안 이동으로 연다
+  const openUrl = useCallback((url) => { navigate(resolveAppUrl(url)); }, [navigate]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
@@ -616,7 +656,17 @@ export default function HSSUPApp() {
   };
  
   const isAdmin = profile?.role === 'admin' || profile?.role === 'staff';
-  const canViewRevenue = profile?.role === 'admin';
+  // 매출은 원장님 + 원장님이 허락한 사람(DB sales_viewers)만. 운영진은 기본적으로 못 본다.
+  const [salesViewer, setSalesViewer] = useState({ id: null, ok: false });
+  useEffect(() => {
+    if (profile?.role !== 'staff' || !profile?.id) return;
+    let alive = true;
+    supabase.rpc('can_view_sales').then(({ data, error }) => {
+      if (alive) setSalesViewer({ id: profile.id, ok: !error && data === true });
+    });
+    return () => { alive = false; };
+  }, [profile?.role, profile?.id]);
+  const canViewRevenue = profile?.role === 'admin' || (profile?.role === 'staff' && salesViewer.id === profile.id && salesViewer.ok);
 
   // 💰 급여 직원으로 연결된 계정인지 (메뉴에 '내 업무' 표시용). 원장님은 늘 '급여 관리'가 보인다.
   const [payrollLinked, setPayrollLinked] = useState(false);
@@ -641,6 +691,21 @@ export default function HSSUPApp() {
   const studentId = isAdmin ? null : profile?.id;
   const level = useLevel(studentId, { mark: true });
 
+  // 🚀 로그인되면 홈을 그린 뒤 다른 화면 파일을 미리 받아 둔다 (메뉴를 눌렀을 때 기다리지 않게)
+  useEffect(() => {
+    if (!profile?.id) return;
+    const t = setTimeout(() => {
+      import('./pages/student').catch(() => {});
+      if (isAdmin) import('./pages/admin').catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [profile?.id, isAdmin]);
+
+  // 🔔🛒 윗줄 아이콘 숫자 — 안 읽은 알림, 장바구니에 담긴 상품 (화면을 옮길 때마다 다시 센다)
+  const inbox = useUnreadCount(profile?.id, currentPage);
+  const cartCount = useCartCount(profile?.id, currentPage);
+  const showCart = cartCount > 0 || currentPage === 'market' || currentPage === 'product-detail';
+
   // 🔝 탑 레벨 페이지 (뒤로가기 버튼 안 보임, 햄버거만)
   const TOP_LEVEL_PAGES = isAdmin
     ? ['dashboard', 'admin-students', 'qna', 'notice', 'mypage']
@@ -661,7 +726,7 @@ export default function HSSUPApp() {
       'admin-approvals', 'admin-orders', 'admin-shipments', 'admin-inventory', 'admin-students', 'admin-qna',
       'admin-notice', 'admin-cases', 'admin-lectures', 'admin-products',
       'admin-library', 'admin-courses', 'admin-improvements', 'admin-trends', 'admin-ai',
-      'trends', 'tips', 'admin-tips', 'medical-waste', 'admin-waste', 'salary'
+      'trends', 'tips', 'admin-tips', 'medical-waste', 'admin-waste', 'notifications', 'admin-inquiries', 'salary'
     ];
     if (SAVABLE_PAGES.includes(currentPage)) {
       sessionStorage.setItem('hssup_last_page', currentPage);
@@ -774,6 +839,7 @@ export default function HSSUPApp() {
       ...(canViewRevenue ? [{ id: 'admin-orders', label: '결제 내역', icon: ShoppingBag }] : []),
       { id: 'admin-shipments', label: '주문 관리', icon: Package },
       ...inventoryItem,
+      { id: 'admin-inquiries', label: '홈페이지 상담 요청', icon: MessageCircle },
       { id: 'admin-students', label: '수강생', icon: UserCheck },
       ...(canViewRevenue ? [{ id: 'admin-ai', label: 'AI 오피스', icon: BarChart3 }] : []),
       ...(canViewRevenue ? payrollItem : []),
@@ -889,7 +955,9 @@ export default function HSSUPApp() {
            recovering && session ? <ResetPasswordScreen onFinish={finishRecovery} /> :
            !session && currentPage === 'medical-waste' ? (
              <main className="flex-1 overflow-y-auto scrollbar-hide" style={{ background: COLORS.cream }}>
-               <MedicalWastePage guest onLogin={() => setCurrentPage('home')} />
+               <Suspense fallback={<LoadingScreen />}>
+                 <MedicalWastePage guest onLogin={() => setCurrentPage('home')} />
+               </Suspense>
              </main>
            ) :
            session && !profile && profileLoadFailed ? <ProfileRetryScreen onRetry={() => loadProfile(session.user.id)} /> :
@@ -903,7 +971,11 @@ export default function HSSUPApp() {
                 onLogoClick={goHome}
                 onProfileClick={() => setCurrentPage('mypage')}
                 showBackButton={isSubPage}
-                onBackClick={() => window.history.back()} />
+                onBackClick={() => window.history.back()}
+                cartCount={showCart ? cartCount : null}
+                onCartClick={() => setCurrentPage('cart')}
+                unread={inbox.available ? inbox.unread : null}
+                onBellClick={() => setCurrentPage('notifications')} />
               <main ref={mainRef} className="flex-1 overflow-y-auto scrollbar-hide relative" style={{
                 background: COLORS.cream,
                 overscrollBehavior: 'contain',
@@ -930,8 +1002,9 @@ export default function HSSUPApp() {
                   </div>
                 )}
                 <div className="animate-fade-in" style={{ background: COLORS.cream, minHeight: '100%' }}>
+                  <ErrorBoundary resetKey={location.pathname} onHome={goHome}>
                   <Suspense fallback={<LoadingScreen />}>
-                  <PageRouter currentPage={currentPage} setCurrentPage={setCurrentPage}
+                  <PageRouter currentPage={currentPage} setCurrentPage={setCurrentPage} openUrl={openUrl}
                     selectedNotice={selectedNotice} setSelectedNotice={setSelectedNotice}
                     selectedQna={selectedQna} setSelectedQna={setSelectedQna}
                     selectedPost={selectedPost} setSelectedPost={setSelectedPost}
@@ -945,6 +1018,7 @@ export default function HSSUPApp() {
                     user={profile} handleLogout={handleLogout} isAdmin={isAdmin} canViewRevenue={canViewRevenue}
                     refreshUser={refreshUser} routeId={routeId} />
                   </Suspense>
+                  </ErrorBoundary>
                 </div>
               </main>
               <BottomTabBar tabs={tabs} currentPage={currentPage} setCurrentPage={(p) => p === 'home' ? goHome() : setCurrentPage(p)} setDrawerOpen={setDrawerOpen} />
@@ -1857,7 +1931,19 @@ function AuthScreen() {
   );
 }
 
-function AppHeader({ user, isAdmin, onMenuClick, onLogoClick, onProfileClick, showBackButton, onBackClick }) {
+// 윗줄 아이콘 위에 붙는 작은 숫자 (99 넘으면 99+)
+function HeaderBadge({ count }) {
+  if (!count) return null;
+  return (
+    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center font-mono text-[9px] font-bold"
+      style={{ background: COLORS.primary, color: COLORS.white, border: `1.5px solid ${COLORS.cream}` }}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+// cartCount, unread 가 null 이면 그 아이콘을 숨긴다 (장바구니: 담은 게 없고 재료샵도 아닐 때 / 알림함: 표가 아직 없을 때)
+function AppHeader({ user, isAdmin, onMenuClick, onLogoClick, onProfileClick, showBackButton, onBackClick, cartCount = null, onCartClick, unread = null, onBellClick }) {
   return (
     <header className="shrink-0 relative z-10" style={{
       background: 'rgba(250, 248, 245, 0.88)',
@@ -1865,7 +1951,8 @@ function AppHeader({ user, isAdmin, onMenuClick, onLogoClick, onProfileClick, sh
       borderBottom: `1px solid ${COLORS.light}`,
       paddingTop: 'env(safe-area-inset-top, 0px)',
     }}>
-      <div className="grid grid-cols-3 items-center px-4 py-3">
+      {/* 가운데 로고는 자리가 넉넉하면 화면 한가운데, 양옆 아이콘이 많아 좁으면 줄어든다 */}
+      <div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] items-center px-4 py-3">
         {/* 왼쪽: 햄버거(항상 고정) + 서브페이지일 때만 별도 뒤로가기 버튼 */}
         <div className="flex items-center gap-2">
           <button onClick={onMenuClick}
@@ -1883,9 +1970,11 @@ function AppHeader({ user, isAdmin, onMenuClick, onLogoClick, onProfileClick, sh
         </div>
 
         {/* 가운데: 로고 (화이트 로고 원본을 흑백 반전해서 라이트 배경용으로) */}
-        <button onClick={onLogoClick} className="flex items-center justify-self-center transition-transform active:scale-95">
-          <img src="/logo-white.png" alt="HSSUP" style={{
+        <button onClick={onLogoClick} className="flex items-center justify-self-center min-w-0 px-1.5 transition-transform active:scale-95">
+          <img src="/logo-white.png" alt="HSSUP" className="min-w-0" style={{
             height: '24px',
+            maxWidth: '100%',
+            objectFit: 'contain',
             filter: 'invert(1) drop-shadow(0 0 6px rgba(255, 69, 0, 0.25))',
           }} />
           {isAdmin && (
@@ -1896,10 +1985,31 @@ function AppHeader({ user, isAdmin, onMenuClick, onLogoClick, onProfileClick, sh
           )}
         </button>
 
-        {/* 오른쪽: 프로필 아바타 */}
-        <button onClick={onProfileClick} className="justify-self-end transition-transform active:scale-90">
-          <Avatar user={user} size="sm" />
-        </button>
+        {/* 오른쪽: 장바구니(담은 게 있거나 재료샵일 때), 알림함, 프로필 아바타 */}
+        <div className="flex items-center justify-end gap-1.5">
+          {cartCount !== null && (
+            <button onClick={onCartClick} aria-label="장바구니"
+              className="relative w-9 h-9 rounded-full flex items-center justify-center transition-transform active:scale-90"
+              style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
+              <ShoppingCart size={16} style={{ color: COLORS.ink }} strokeWidth={2} />
+              <HeaderBadge count={cartCount} />
+            </button>
+          )}
+          {unread !== null && (
+            <button onClick={onBellClick} aria-label="알림함"
+              className="relative w-9 h-9 rounded-full flex items-center justify-center transition-transform active:scale-90"
+              style={{ background: COLORS.card, border: `1px solid ${COLORS.light}` }}>
+              <Bell size={16} style={{ color: COLORS.ink }} strokeWidth={2} />
+              <HeaderBadge count={unread} />
+            </button>
+          )}
+          {/* 뒤로가기와 장바구니가 함께 뜨는 화면(상품 상세 등)은 자리가 좁아 아바타를 뺀다. 마이페이지는 아래 MY 탭으로 간다 */}
+          {!(showBackButton && cartCount !== null) && (
+            <button onClick={onProfileClick} className="transition-transform active:scale-90">
+              <Avatar user={user} size="sm" />
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );
@@ -2043,11 +2153,11 @@ function PageRouter(props) {
   );
 }
 
-function PageContent({ currentPage, setCurrentPage, selectedNotice, setSelectedNotice, selectedQna, setSelectedQna, selectedPost, setSelectedPost, selectedLecture, setSelectedLecture, selectedCourse, setSelectedCourse, selectedProduct, setSelectedProduct, selectedStudent, setSelectedStudent, selectedTrend, setSelectedTrend, selectedTip, setSelectedTip, selectedLibrary, setSelectedLibrary, user, handleLogout, isAdmin, canViewRevenue, refreshUser, routeId }) {
+function PageContent({ currentPage, setCurrentPage, openUrl, selectedNotice, setSelectedNotice, selectedQna, setSelectedQna, selectedPost, setSelectedPost, selectedLecture, setSelectedLecture, selectedCourse, setSelectedCourse, selectedProduct, setSelectedProduct, selectedStudent, setSelectedStudent, selectedTrend, setSelectedTrend, selectedTip, setSelectedTip, selectedLibrary, setSelectedLibrary, user, handleLogout, isAdmin, canViewRevenue, refreshUser, routeId }) {
   // Debug route removed
   // 🍊 온보딩 체크 - 가입 인사만 작성하면 전체 오픈 (신입생/졸업생 동일)
   const needsOnboarding = !isAdmin && user && !user.onb_greeting;
-  const ONBOARDING_ALLOWED = ['onboarding', 'greetings', 'reviews', 'community', 'freeboard', 'lecture-detail', 'mypage', 'salary'];
+  const ONBOARDING_ALLOWED = ['onboarding', 'greetings', 'reviews', 'community', 'freeboard', 'lecture-detail', 'mypage', 'notifications', 'salary'];
   
   if (needsOnboarding && !ONBOARDING_ALLOWED.includes(currentPage)) {
     return <OnboardingScreen user={user} setCurrentPage={setCurrentPage} setSelectedLecture={setSelectedLecture} />;
@@ -2055,6 +2165,8 @@ function PageContent({ currentPage, setCurrentPage, selectedNotice, setSelectedN
   if (currentPage === 'onboarding') {
     return <OnboardingScreen user={user} setCurrentPage={setCurrentPage} setSelectedLecture={setSelectedLecture} />;
   }
+
+  if (currentPage === 'notifications') return <NotificationsPage user={user} openUrl={openUrl} />;
 
   if (isAdmin) {
     if (currentPage === 'dashboard') return <AdminDashboard setCurrentPage={setCurrentPage} canViewRevenue={canViewRevenue} />;
@@ -2113,7 +2225,7 @@ function PageContent({ currentPage, setCurrentPage, selectedNotice, setSelectedN
   if (currentPage === 'refund') return <LegalPage ko="환불정책" en="Refund Policy" desc="수강료·상품 환불 안내" content={LEGAL_REFUND} />;
   if (currentPage === 'mypage') return <MyPage user={user} handleLogout={handleLogout} setCurrentPage={setCurrentPage} refreshUser={refreshUser} />;
   if (currentPage === 'my-activity') return <MyActivityPage user={user} setCurrentPage={setCurrentPage} setSelectedPost={setSelectedPost} />;
-  if (currentPage === 'my-orders') return <MyOrdersPage user={user} />;
+  if (currentPage === 'my-orders') return <MyOrdersPage user={user} setCurrentPage={setCurrentPage} />;
   if (currentPage === 'my-profile-edit') return <MyProfileEditPage user={user} setCurrentPage={setCurrentPage} refreshUser={refreshUser} />;
   if (currentPage === 'cart') return <CartPage user={user} setCurrentPage={setCurrentPage} />;
   if (currentPage === 'cart-checkout') return <CartCheckoutPage user={user} setCurrentPage={setCurrentPage} />;
@@ -2123,7 +2235,8 @@ function PageContent({ currentPage, setCurrentPage, selectedNotice, setSelectedN
   if (currentPage === 'admin-improvements') return <AdminImprovements user={user} />;
   if (currentPage === 'medical-waste') return <MedicalWastePage user={user} />;
   if (isAdmin && currentPage === 'admin-waste') return <AdminWasteShops />;
-  if (currentPage === 'salary') return <PayrollPage user={user} />;
+  if (isAdmin && currentPage === 'admin-inquiries') return <AdminSiteInquiries />;
+  if (currentPage === 'salary') return <PayrollPage user={user} canManage={canViewRevenue} />;
   return <HomePage user={user} setCurrentPage={setCurrentPage} setSelectedNotice={setSelectedNotice} setSelectedPost={setSelectedPost} setSelectedQna={setSelectedQna} setSelectedTrend={setSelectedTrend} setSelectedTip={setSelectedTip} setSelectedProduct={setSelectedProduct} setSelectedLecture={setSelectedLecture} />;
 }
  
