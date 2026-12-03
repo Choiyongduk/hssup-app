@@ -45,6 +45,13 @@ Deno.serve(async (req) => {
     if (!callerProfile || !['admin', 'staff'].includes(callerProfile.role)) {
       return new Response(JSON.stringify({ error: '권한 없음 (admin/staff 전용)' }), { status: 403, headers: cors });
     }
+    // 결제 취소·환불은 원장님 + 매출 보기 권한(sales_viewers)이 있는 운영진만
+    if (callerProfile.role !== 'admin') {
+      const { data: viewer } = await supabase.from('sales_viewers').select('user_id').eq('user_id', callerUser.id).maybeSingle();
+      if (!viewer) {
+        return new Response(JSON.stringify({ error: '결제 취소는 원장님만 할 수 있어요' }), { status: 403, headers: cors });
+      }
+    }
 
     // 주문 조회
     const { data: order } = await supabase.from('orders')
