@@ -341,7 +341,7 @@ export function EntryList({ entries, editable, onEdit, onDelete, showFlags, edit
           <thead>
             <tr style={{ background: COLORS.cardElev, color: COLORS.stone }}>
               {['날짜', '고객', '시술', '결제', '신/재', '시술금액', '할인', '점판', '총액', '경로', '키워드', ...(showFlags ? ['확인'] : []), ...(editable ? [''] : [])].map((h, i) => (
-                <th key={i} className="px-3 py-2 text-left font-heading whitespace-nowrap">{h}</th>
+                <th key={i} className="px-2 py-2 text-left font-heading whitespace-nowrap">{h}</th>
               ))}
             </tr>
           </thead>
@@ -350,18 +350,18 @@ export function EntryList({ entries, editable, onEdit, onDelete, showFlags, edit
               const flags = flagOf(e);
               return (
                 <tr key={e.id} className="border-t" style={{ borderColor: COLORS.light, background: editingId === e.id ? COLORS.peach : flags.length ? '#FFF6EE' : 'transparent' }}>
-                  <td className="px-3 py-2 whitespace-nowrap">{e.date?.slice(5).replace('-', '/')}</td>
-                  <td className="px-3 py-2">{e.customer}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{e.service}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{e.pay_method}<CashTag e={e} />{cashBtn(e)}</td>
-                  <td className="px-3 py-2">{e.visit_type}</td>
-                  <td className="px-3 py-2 text-right font-mono">{won(e.sales)}</td>
-                  <td className="px-3 py-2 text-right font-mono" title={e.discount_note || ''}>{e.discount ? '-' + won(e.discount) : ''}</td>
-                  <td className="px-3 py-2 text-right font-mono" title={e.product_name || ''}>{e.product ? won(e.product) : ''}</td>
-                  <td className="px-3 py-2 text-right font-mono font-bold">{won(entryTotal(e))}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{e.route}</td>
-                  <td className="px-3 py-2">{e.keyword}</td>
-                  {showFlags && <td className="px-3 py-2 whitespace-nowrap" style={{ color: '#D35400' }}>{flags.join(', ')}</td>}
+                  <td className="px-2 py-2 whitespace-nowrap">{e.date?.slice(5).replace('-', '/')}</td>
+                  <td className="px-2 py-2">{e.customer}</td>
+                  <td className="px-2 py-2 whitespace-nowrap">{e.service}</td>
+                  <td className="px-2 py-2 whitespace-nowrap">{e.pay_method}<CashTag e={e} />{cashBtn(e)}</td>
+                  <td className="px-2 py-2">{e.visit_type}</td>
+                  <td className="px-2 py-2 text-right font-mono whitespace-nowrap">{won(e.sales)}</td>
+                  <td className="px-2 py-2 text-right font-mono whitespace-nowrap" title={e.discount_note || ''}>{e.discount ? '-' + won(e.discount) : ''}</td>
+                  <td className="px-2 py-2 text-right font-mono whitespace-nowrap" title={e.product_name || ''}>{e.product ? won(e.product) : ''}</td>
+                  <td className="px-2 py-2 text-right font-mono font-bold whitespace-nowrap">{won(entryTotal(e))}</td>
+                  <td className="px-2 py-2 whitespace-nowrap">{e.route}</td>
+                  <td className="px-2 py-2">{e.keyword}</td>
+                  {showFlags && <td className="px-2 py-2 whitespace-nowrap" style={{ color: '#D35400' }}>{flags.join(', ')}</td>}
                   {editable && (
                     <td className="px-2 py-2 whitespace-nowrap">
                       <button onClick={() => onEdit(e)} className="p-1.5"><Pencil size={13} /></button>

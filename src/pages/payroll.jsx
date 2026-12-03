@@ -37,7 +37,7 @@ export function PayrollPage({ user, canManage }) {
     ? <Suspense fallback={<Loading />}><AdminPayroll user={user} /></Suspense>
     : <MyPayroll user={user} />;
   return (
-    <div className="payroll-wide md:max-w-6xl md:mx-auto">
+    <div className="payroll-wide md:max-w-7xl md:mx-auto">
       {manager && linked && (
         <div className="px-5 pt-3 flex gap-1.5">
           {[['manage', '급여 관리'], ['mine', '내 업무']].map(([k, l]) => (
